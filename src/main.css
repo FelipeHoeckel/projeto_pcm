@@ -1,0 +1,400 @@
+/* Global styles - Theme, font, utilities, animations and global components */
+
+/* CHANGE THE FONT BELOW TO WHATEVER YOU WANT */
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&family=Barlow:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Light Mode */
+    --background: 216 14% 95%; /* #EFF1F4 */
+    --foreground: 216 12% 13%; /* #1B1E23 */
+
+    --card: 0 0% 100%; /* #FFFFFF */
+    --card-foreground: 216 12% 13%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 216 12% 13%;
+
+    --primary: 355 78% 56%; /* #E63946 Industrial Red */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 216 15% 91%;
+    --secondary-foreground: 216 12% 13%;
+
+    --muted: 216 14% 90%;
+    --muted-foreground: 216 10% 40%;
+
+    --accent: 355 78% 96%;
+    --accent-foreground: 355 78% 45%;
+
+    --destructive: 355 78% 56%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 216 15% 87%; /* #DDE1E7 */
+    --input: 216 15% 87%;
+    --ring: 355 78% 56%;
+
+    --radius: 10px;
+
+    --sidebar-background: 220 15% 10%;
+    --sidebar-foreground: 216 15% 94%;
+    --sidebar-primary: 355 78% 56%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 15% 15%;
+    --sidebar-accent-foreground: 216 15% 94%;
+    --sidebar-border: 216 16% 22%;
+    --sidebar-ring: 355 78% 56%;
+
+    --chart-1: 355 78% 56%;
+    --chart-2: 151 66% 54%;
+    --chart-3: 39 100% 56%;
+    --chart-4: 211 100% 65%;
+    --chart-5: 355 100% 68%;
+  }
+
+  .dark {
+    /* Industrial Graphite Dark Mode (Default) */
+    --background: 220 14% 8%; /* #131519 */
+    --foreground: 216 14% 93%; /* #EBEDF0 */
+
+    --card: 216 13% 10%; /* #171A1F */
+    --card-foreground: 216 14% 93%;
+
+    --popover: 218 15% 13%; /* #1D2128 */
+    --popover-foreground: 216 14% 93%;
+
+    --primary: 355 78% 56%; /* #E63946 */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 218 15% 13%; /* #1D2128 */
+    --secondary-foreground: 216 14% 93%;
+
+    --muted: 218 15% 13%;
+    --muted-foreground: 216 10% 60%; /* #8A92A0 */
+
+    --accent: 355 78% 56%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 355 100% 68%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 217 16% 22%; /* #2E3540 */
+    --input: 217 16% 22%;
+    --ring: 355 78% 56%;
+
+    --sidebar-background: 220 14% 8%;
+    --sidebar-foreground: 216 14% 93%;
+    --sidebar-primary: 355 78% 56%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 218 15% 13%;
+    --sidebar-accent-foreground: 216 14% 93%;
+    --sidebar-border: 217 16% 22%;
+    --sidebar-ring: 355 78% 56%;
+
+    --chart-1: 355 78% 56%;
+    --chart-2: 151 66% 54%;
+    --chart-3: 39 100% 56%;
+    --chart-4: 211 100% 65%;
+    --chart-5: 355 100% 68%;
+  }
+
+  body {
+    font-family:
+      'Barlow',
+      system-ui,
+      -apple-system,
+      sans-serif;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* NEVER REMOVE THIS */
+  section[aria-label='Notifications alt+T'] {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
+
+@layer utilities {
+  /* KEEP ALL THE ANIMATIONS CLASSES THAT ARE USED BELOW */
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes fade-in-up {
+    from {
+      transform: translateY(10px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes fade-in-down {
+    from {
+      transform: translateY(-10px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes fade-out-up {
+    from {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    to {
+      transform: translateY(-10px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes fade-out-down {
+    from {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    to {
+      transform: translateY(10px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes slide-up {
+    from {
+      transform: translateY(10px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes slide-down {
+    from {
+      transform: translateY(-10px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+
+  @keyframes spotlight {
+    from {
+      opacity: 0;
+      transform: translate(-72%, -62%) scale(0.5);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, -40%) scale(1);
+    }
+  }
+
+  .animate-accordion-down {
+    animation: accordion-down 0.2s ease-out;
+  }
+
+  .animate-accordion-up {
+    animation: accordion-up 0.2s ease-out;
+  }
+
+  .animate-fade-in {
+    animation: fade-in 0.5s ease-out;
+  }
+
+  .animate-fade-out {
+    animation: fade-out 0.5s ease-out;
+  }
+
+  .animate-fade-in-up {
+    animation: fade-in-up 0.6s ease-out;
+  }
+
+  .animate-fade-in-down {
+    animation: fade-in-down 0.6s ease-out;
+  }
+
+  .animate-fade-out-up {
+    animation: fade-out-up 0.6s ease-out;
+  }
+
+  .animate-fade-out-down {
+    animation: fade-out-down 0.6s ease-out;
+  }
+
+  .animate-slide-up {
+    animation: slide-up 0.6s ease-out;
+  }
+
+  .animate-slide-down {
+    animation: slide-down 0.6s ease-out;
+  }
+
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+
+  .animate-spotlight {
+    animation: spotlight 2s ease forwards;
+  }
+
+  /* PCM Industrial custom animations */
+  @keyframes pcm-pulse-ring {
+    0% {
+      transform: scale(0.95);
+      box-shadow: 0 0 0 0 rgba(61, 214, 140, 0.7);
+    }
+    70% {
+      transform: scale(1);
+      box-shadow: 0 0 0 8px rgba(61, 214, 140, 0);
+    }
+    100% {
+      transform: scale(0.95);
+      box-shadow: 0 0 0 0 rgba(61, 214, 140, 0);
+    }
+  }
+
+  @keyframes pcm-pulse-red {
+    0% {
+      transform: scale(0.95);
+      box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.7);
+    }
+    70% {
+      transform: scale(1);
+      box-shadow: 0 0 0 8px rgba(230, 57, 70, 0);
+    }
+    100% {
+      transform: scale(0.95);
+      box-shadow: 0 0 0 0 rgba(230, 57, 70, 0);
+    }
+  }
+
+  @keyframes pcm-bar-grow {
+    from {
+      transform: scaleY(0);
+      opacity: 0.2;
+    }
+    to {
+      transform: scaleY(1);
+      opacity: 1;
+    }
+  }
+
+  @keyframes pcm-fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes pcm-brand-enter {
+    from {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes pcm-sheet-up {
+    from {
+      transform: translateY(100%);
+      opacity: 0.5;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  .animate-pcm-pulse {
+    animation: pcm-pulse-ring 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .animate-pcm-pulse-red {
+    animation: pcm-pulse-red 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .animate-pcm-bar-grow {
+    transform-origin: bottom;
+    animation: pcm-bar-grow 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .animate-pcm-fade-up {
+    animation: pcm-fade-up 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .animate-pcm-brand {
+    animation: pcm-brand-enter 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .animate-pcm-sheet {
+    animation: pcm-sheet-up 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .font-condensed {
+    font-family: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+  }
+}
