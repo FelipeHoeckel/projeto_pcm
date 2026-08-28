@@ -1,44 +1,215 @@
-import React from 'react'
+import React, { useState, useMemo } from 'react'
+import { useSearchParams, useNavigate } from 'react-router-dom'
 import {
   Wrench,
   PlusCircle,
-  Clock,
-  User,
+  Kanban,
+  List,
+  Search,
   Filter,
-  FileSpreadsheet,
+  Flame,
   AlertTriangle,
+  RotateCcw,
+  SlidersHorizontal,
+  ChevronDown,
+  Layers,
+  Inbox,
+  Clock,
+  Hourglass,
   CheckCircle2,
-  Sparkles,
-  ArrowRight,
+  AlertCircle,
 } from 'lucide-react'
 import { PageHeader } from '@/components/common/PageHeader'
-import { StatusBadge } from '@/components/common/StatusBadge'
-import { PriorityBadge } from '@/components/common/PriorityBadge'
+import { OsKanbanColumn } from '@/components/os/OsKanbanColumn'
+import { OsTable } from '@/components/os/OsTable'
+import { OsFormModal } from '@/components/os/OsFormModal'
 import { Chip } from '@/components/common/Chip'
-import { MOCK_RECENT_OS } from '@/data/mockData'
+import { MOCK_WORK_ORDERS, WorkOrder, OSStatus, OSPriority } from '@/data/mockData'
+import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/use-toast'
 
 export default function ChamadosOS() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const { toast } = useToast()
+
+  // Persistent Orders in State (mock data)
+  const [orders, setOrders] = useState<WorkOrder[]>(MOCK_WORK_ORDERS)
+  const [viewMode, setViewMode] = useState<'kanban' | 'lista'>('kanban')
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [selectedStatusForNew, setSelectedStatusForNew] = useState<OSStatus>('Aberta')
+
+  // Filter states
+  const [searchTerm, setSearchTerm] = useState('')
+  const [priorityFilter, setPriorityFilter] = useState<string>(
+    searchParams.get('filter') === 'critical' ? 'Crítica' : 'all',
+  )
+  const [statusFilter, setStatusFilter] = useState<string>(searchParams.get('status') || 'all')
+  const [sectorFilter, setSectorFilter] = useState<string>('all')
+  const [onlyOverdue, setOnlyOverdue] = useState<boolean>(false)
+  const [onlyCritical, setOnlyCritical] = useState<boolean>(
+    searchParams.get('filter') === 'critical',
+  )
+
+  // Sorting
+  const [sortBy, setSortBy] = useState<'code' | 'priority' | 'status' | 'openedAt'>('openedAt')
+  const [sortAsc, setSortAsc] = useState(false)
+
+  // 5 Canonical Kanban Statuses
+  const KANBAN_STATUSES: OSStatus[] = [
+    'Aberta',
+    'Em Andamento',
+    'Aguardando Peça / Terceiro',
+    'Aguardando Validação',
+    'Concluída',
+  ]
+
+  // Filter and Search logic
+  const filteredOrders = useMemo(() => {
+    return orders.filter((order) => {
+      // Search term
+      if (searchTerm.trim()) {
+        const query = searchTerm.toLowerCase()
+        const matchesQuery =
+          order.code.toLowerCase().includes(query) ||
+          order.equipment.toLowerCase().includes(query) ||
+          order.equipmentCode.toLowerCase().includes(query) ||
+          order.sector.toLowerCase().includes(query) ||
+          order.description.toLowerCase().includes(query) ||
+          (order.technician && order.technician.toLowerCase().includes(query))
+
+        if (!matchesQuery) return false
+      }
+
+      // Priority
+      if (priorityFilter !== 'all' && order.priority !== priorityFilter) {
+        return false
+      }
+
+      // Status
+      if (statusFilter !== 'all') {
+        const normalized = statusFilter.toLowerCase().replace(/\s+/g, '')
+        const orderStatusNorm = order.status.toLowerCase().replace(/\s+/g, '')
+        if (!orderStatusNorm.includes(normalized)) return false
+      }
+
+      // Sector
+      if (sectorFilter !== 'all' && order.sector !== sectorFilter) {
+        return false
+      }
+
+      // Only Overdue
+      if (onlyOverdue && !order.isOverdue) {
+        return false
+      }
+
+      // Only Critical
+      if (onlyCritical && !(order.priority === 'Crítica' || order.isCritical)) {
+        return false
+      }
+
+      return true
+    })
+  }, [orders, searchTerm, priorityFilter, statusFilter, sectorFilter, onlyOverdue, onlyCritical])
+
+  // Sort logic for list view
+  const sortedOrders = useMemo(() => {
+    const sorted = [...filteredOrders]
+    sorted.sort((a, b) => {
+      let comp = 0
+      if (sortBy === 'code') comp = a.code.localeCompare(b.code)
+      else if (sortBy === 'priority') comp = a.priority.localeCompare(b.priority)
+      else if (sortBy === 'status') comp = a.status.localeCompare(b.status)
+      else if (sortBy === 'openedAt') comp = a.openedAt.localeCompare(b.openedAt)
+      return sortAsc ? comp : -comp
+    })
+    return sorted
+  }, [filteredOrders, sortBy, sortAsc])
+
+  // Counts
+  const totalCount = orders.length
+  const criticalTotal = orders.filter((o) => o.priority === 'Crítica' || o.isCritical).length
+  const overdueTotal = orders.filter((o) => o.isOverdue).length
+
+  // Handlers
+  const handleCreateOrder = (newOrder: WorkOrder) => {
+    setOrders((prev) => [newOrder, ...prev])
+  }
+
+  const handleOpenModal = (status: OSStatus = 'Aberta') => {
+    setSelectedStatusForNew(status)
+    setIsModalOpen(true)
+  }
+
+  const handleResetFilters = () => {
+    setSearchTerm('')
+    setPriorityFilter('all')
+    setStatusFilter('all')
+    setSectorFilter('all')
+    setOnlyOverdue(false)
+    setOnlyCritical(false)
+    setSearchParams({})
+  }
+
+  const handleSelectOrder = (order: WorkOrder) => {
+    navigate(`/chamados-os/${order.id}`)
+  }
+
+  const handleSortBy = (field: 'code' | 'priority' | 'status' | 'openedAt') => {
+    if (sortBy === field) {
+      setSortAsc(!sortAsc)
+    } else {
+      setSortBy(field)
+      setSortAsc(true)
+    }
+  }
 
   return (
     <div className="space-y-6">
-      {/* 1. Page Header */}
+      {/* 1. Page Header with Actions */}
       <PageHeader
-        title="Chamados / OS"
-        subtitle="Abertura, execução, apontamento de horas e histórico de ordens de serviço"
-        badgeText="12 Abertas"
+        title="Chamados / Ordens de Serviço"
+        subtitle="Fluxo operacional de manutenção da planta — Kanban e Lista"
+        badgeText={`${totalCount} Total`}
         actions={
           <div className="flex items-center gap-2">
+            {/* View Switcher: Kanban vs Lista */}
+            <div className="inline-flex p-1 rounded-lg bg-card border border-border text-xs font-condensed font-bold uppercase tracking-wider select-none">
+              <button
+                type="button"
+                onClick={() => setViewMode('kanban')}
+                className={cn(
+                  'flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors min-h-[32px]',
+                  viewMode === 'kanban'
+                    ? 'bg-[#E63946] text-white shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+                aria-label="Visualização em Quadro Kanban"
+              >
+                <Kanban size={14} />
+                <span>Kanban</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('lista')}
+                className={cn(
+                  'flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors min-h-[32px]',
+                  viewMode === 'lista'
+                    ? 'bg-[#E63946] text-white shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+                aria-label="Visualização em Lista"
+              >
+                <List size={14} />
+                <span>Lista</span>
+              </button>
+            </div>
+
+            {/* Primary Action: New OS */}
             <button
               type="button"
-              onClick={() =>
-                toast({
-                  title: 'Abertura de Chamado',
-                  description: 'Novo chamado/OS pronto para preenchimento de tag e sintoma.',
-                })
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-semibold font-condensed uppercase tracking-wider transition-all duration-150 active:scale-95 shadow-sm shadow-[#E63946]/30 min-h-[36px] touch-manipulation"
+              onClick={() => handleOpenModal('Aberta')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-semibold font-condensed uppercase tracking-wider transition-all duration-150 active:scale-95 shadow-sm shadow-[#E63946]/30 min-h-[36px] touch-manipulation"
             >
               <PlusCircle size={15} />
               Nova Ordem de Serviço
@@ -47,132 +218,188 @@ export default function ChamadosOS() {
         }
       />
 
-      {/* 2. Main Module Card */}
-      <div className="bg-card text-card-foreground border border-border rounded-[10px] p-5 sm:p-6 space-y-6">
-        {/* Module Header with Wrench Icon in Red Badge */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border/70">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-[#E63946] text-white flex items-center justify-center shadow-md shadow-[#E63946]/25 flex-shrink-0">
-              <Wrench size={24} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-condensed text-xl font-bold uppercase tracking-wider text-foreground">
-                  Gestão Completa de Chamados e Ordens de Serviço
-                </h2>
-                <span className="font-condensed text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-[#E63946]/15 text-[#E63946] border border-[#E63946]/30">
-                  Módulo 2 • Shell Ativo
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-muted-foreground font-sans mt-1">
-                Acompanhamento em tempo real desde a solicitação inicial até o encerramento com
-                laudo técnico.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Feature Preview Chips */}
-        <div>
-          <div className="text-[11px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-2.5">
-            RECURSOS DO MÓDULO CHAMADOS / OS
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Chip variant="accent" icon={<PlusCircle size={13} />}>
-              Abertura rápida pelo operador
-            </Chip>
-            <Chip variant="default" icon={<Clock size={13} />}>
-              Apontamento de horas & técnicos
-            </Chip>
-            <Chip variant="default" icon={<FileSpreadsheet size={13} />}>
-              Baixa de peças do almoxarifado
-            </Chip>
-            <Chip variant="outline" icon={<Filter size={13} />}>
-              Filtro por prioridade / linha
-            </Chip>
-          </div>
-        </div>
-
-        {/* Mock Orders List */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="font-condensed text-sm font-bold uppercase tracking-wider text-foreground">
-              Ordens de Serviço em Aberto / Execução (Planta Dicorpo)
-            </h3>
-            <span className="text-xs text-muted-foreground font-sans">5 registros em destaque</span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3">
-            {MOCK_RECENT_OS.map((order) => (
-              <div
-                key={order.id}
-                className="p-4 rounded-lg border border-border bg-background/60 hover:bg-muted/30 transition-all duration-150 flex flex-col gap-3 group"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="font-condensed font-bold text-base text-foreground group-hover:text-[#E63946] transition-colors">
-                      {order.code}
-                    </span>
-                    <span className="text-xs font-semibold text-muted-foreground">
-                      • {order.equipment}
-                    </span>
-                    <span className="text-[11px] font-mono text-muted-foreground/70 px-1.5 py-0.5 rounded bg-muted">
-                      {order.equipmentCode}
-                    </span>
-                    <span className="text-xs text-muted-foreground/70">[{order.sector}]</span>
-                    {order.type && (
-                      <span className="text-[10px] font-condensed font-bold uppercase px-1.5 py-0.2 rounded bg-muted text-foreground">
-                        {order.type}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <PriorityBadge priority={order.priority} />
-                    <StatusBadge status={order.status} />
-                  </div>
-                </div>
-
-                <p className="text-xs text-foreground/90 font-sans leading-relaxed">
-                  {order.description}
-                </p>
-
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-border/40 text-[11px] text-muted-foreground font-sans">
-                  <div className="flex items-center gap-2">
-                    <User size={13} className="text-muted-foreground/70" />
-                    <span>
-                      Responsável:{' '}
-                      <strong className="text-foreground font-medium">
-                        {order.technician || 'Pendente de atribuição'}
-                      </strong>
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <span>Abertura: {order.openedAt}</span>
-                    <span className="text-muted-foreground">•</span>
-                    <span className="text-[#E63946] font-medium">{order.relativeTime}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Future Hook Info */}
-        <div className="p-4 rounded-lg bg-muted/40 border border-border/80 text-xs text-muted-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Sparkles size={16} className="text-[#E63946]" />
-            <span className="font-sans">
-              <strong>Área de encaixe futuro:</strong> fluxo kanban de ordens, captura de fotos com
-              evidência de falha e fechamento de OS com assinatura biométrica.
+      {/* 2. Global Alert Strip (Críticas e Atrasos) */}
+      {(criticalTotal > 0 || overdueTotal > 0) && (
+        <div className="p-3 sm:p-4 rounded-[10px] bg-card border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="font-condensed font-bold uppercase tracking-wider text-muted-foreground">
+              Monitor de Risco:
             </span>
+            {criticalTotal > 0 && (
+              <button
+                type="button"
+                onClick={() => setOnlyCritical(!onlyCritical)}
+                className={cn(
+                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-condensed font-bold uppercase transition-all',
+                  onlyCritical
+                    ? 'bg-[#E63946] text-white'
+                    : 'bg-[#E63946]/15 text-[#FF5A67] border border-[#E63946]/30 hover:bg-[#E63946]/25',
+                )}
+              >
+                <Flame size={12} />
+                {criticalTotal} OS Crítica{criticalTotal > 1 ? 's' : ''}
+              </button>
+            )}
+            {overdueTotal > 0 && (
+              <button
+                type="button"
+                onClick={() => setOnlyOverdue(!onlyOverdue)}
+                className={cn(
+                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-condensed font-bold uppercase transition-all',
+                  onlyOverdue
+                    ? 'bg-[#FFB020] text-black'
+                    : 'bg-[#FFB020]/15 text-[#FFB020] border border-[#FFB020]/30 hover:bg-[#FFB020]/25',
+                )}
+              >
+                <AlertTriangle size={12} />
+                {overdueTotal} Atrasada{overdueTotal > 1 ? 's' : ''}
+              </button>
+            )}
           </div>
-          <span className="font-condensed uppercase tracking-wider text-[11px] text-[#E63946] font-bold whitespace-nowrap flex items-center gap-1">
-            Módulo Chamados / OS <ArrowRight size={13} />
-          </span>
+
+          <div className="flex items-center gap-2 text-muted-foreground font-sans text-[11px]">
+            <span>
+              Exibindo {filteredOrders.length} de {totalCount} OS
+            </span>
+            {(searchTerm ||
+              priorityFilter !== 'all' ||
+              statusFilter !== 'all' ||
+              sectorFilter !== 'all' ||
+              onlyOverdue ||
+              onlyCritical) && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="text-[#E63946] hover:underline flex items-center gap-1 font-semibold ml-2"
+              >
+                <RotateCcw size={12} />
+                Limpar filtros
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 3. Filter and Search Controls Bar */}
+      <div className="bg-card border border-border rounded-[10px] p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        {/* Search Input */}
+        <div className="relative flex-1 min-w-[240px]">
+          <Search
+            size={15}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+          />
+          <input
+            type="text"
+            placeholder="Buscar por código, equipamento, tag, setor, descrição ou técnico..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full h-9 pl-9 pr-8 text-xs rounded-lg bg-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#E63946] font-sans"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-xs"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        {/* Dropdown Filters */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Priority Select */}
+          <select
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs font-sans focus:outline-none focus:ring-1 focus:ring-[#E63946]"
+          >
+            <option value="all">Todas as Prioridades</option>
+            <option value="Crítica">Crítica (Emergência)</option>
+            <option value="Alta">Alta</option>
+            <option value="Média">Média</option>
+            <option value="Baixa">Baixa</option>
+          </select>
+
+          {/* Sector Select */}
+          <select
+            value={sectorFilter}
+            onChange={(e) => setSectorFilter(e.target.value)}
+            className="h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs font-sans focus:outline-none focus:ring-1 focus:ring-[#E63946]"
+          >
+            <option value="all">Todos os Setores</option>
+            <option value="Estamparia A">Estamparia A</option>
+            <option value="Usinagem Pesada">Usinagem Pesada</option>
+            <option value="Linha de Montagem">Linha de Montagem</option>
+            <option value="Utilidades">Utilidades</option>
+            <option value="Injeção Plástica">Injeção Plástica</option>
+            <option value="Almoxarifado Geral">Almoxarifado</option>
+          </select>
+
+          {/* Status Select (only useful in list view or focused kanban) */}
+          {viewMode === 'lista' && (
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs font-sans focus:outline-none focus:ring-1 focus:ring-[#E63946]"
+            >
+              <option value="all">Todos os Status</option>
+              <option value="Aberta">Aberta</option>
+              <option value="Em Andamento">Em Andamento</option>
+              <option value="Aguardando Peça">Aguardando Peça / Terceiro</option>
+              <option value="Aguardando Validação">Aguardando Validação</option>
+              <option value="Concluída">Concluída</option>
+            </select>
+          )}
         </div>
       </div>
+
+      {/* 4. Active View: Kanban Board vs Table List */}
+      {viewMode === 'kanban' ? (
+        /* KANBAN BOARD VIEW (Horizontal scrollable columns) */
+        <div className="overflow-x-auto pb-4">
+          <div className="flex gap-4 min-w-[1400px] items-stretch">
+            {KANBAN_STATUSES.map((status) => {
+              const columnOrders = filteredOrders.filter((order) => {
+                if (status === 'Aguardando Peça / Terceiro') {
+                  return (
+                    order.status === 'Aguardando Peça / Terceiro' ||
+                    order.status === 'Aguardando Peça'
+                  )
+                }
+                return order.status === status
+              })
+
+              return (
+                <OsKanbanColumn
+                  key={status}
+                  status={status}
+                  orders={columnOrders}
+                  onSelectOrder={handleSelectOrder}
+                  onNewOrderInStatus={handleOpenModal}
+                />
+              )
+            })}
+          </div>
+        </div>
+      ) : (
+        /* LIST / TABLE VIEW */
+        <OsTable
+          orders={sortedOrders}
+          onSelectOrder={handleSelectOrder}
+          onSortBy={handleSortBy}
+          sortBy={sortBy}
+          sortAsc={sortAsc}
+        />
+      )}
+
+      {/* 5. Modal for New Work Order */}
+      <OsFormModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSubmit={handleCreateOrder}
+        initialStatus={selectedStatusForNew}
+      />
     </div>
   )
 }

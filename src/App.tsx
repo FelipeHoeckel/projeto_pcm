@@ -9,6 +9,7 @@ import Layout from '@/components/Layout'
 // 9 Core Module Route Pages
 import Index from '@/pages/Index' // 1. Dashboard
 import ChamadosOS from '@/pages/ChamadosOS' // 2. Chamados / OS
+import DetalheOS from '@/pages/DetalheOS' // 2.1 Detalhe de OS
 import Calendario from '@/pages/Calendario' // 3. Calendário
 import Estoque from '@/pages/Estoque' // 4. Estoque
 import Terceirizados from '@/pages/Terceirizados' // 5. Terceirizados
@@ -35,8 +36,11 @@ const App = () => (
 
             {/* 2. Chamados / OS */}
             <Route path="/chamados-os" element={<ChamadosOS />} />
+            <Route path="/chamados-os/:id" element={<DetalheOS />} />
             <Route path="/ordens-de-servico" element={<Navigate to="/chamados-os" replace />} />
+            <Route path="/ordens-de-servico/:id" element={<DetalheOS />} />
             <Route path="/os" element={<Navigate to="/chamados-os" replace />} />
+            <Route path="/os/:id" element={<DetalheOS />} />
 
             {/* 3. Calendário */}
             <Route path="/calendario" element={<Calendario />} />

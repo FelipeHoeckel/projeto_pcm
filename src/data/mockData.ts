@@ -11,19 +11,93 @@ export interface KPIData {
   caption?: string
 }
 
+export type OSStatus =
+  | 'Aberta'
+  | 'Em Andamento'
+  | 'Aguardando Peça / Terceiro'
+  | 'Aguardando Validação'
+  | 'Concluída'
+
+export type OSPriority = 'Crítica' | 'Alta' | 'Média' | 'Baixa'
+export type OSType =
+  | 'Corretiva Emergencial'
+  | 'Corretiva Programada'
+  | 'Preventiva'
+  | 'Preditiva'
+  | 'Melhoria'
+
+export interface OSMaterial {
+  id: string
+  code: string
+  name: string
+  quantity: number
+  unit: string
+  cost: number
+  status: 'Requisitado' | 'Separado' | 'Aplicado'
+}
+
+export interface OSTimeEntry {
+  id: string
+  technician: string
+  role: string
+  date: string
+  startTime: string
+  endTime: string
+  durationMinutes: number
+  notes?: string
+}
+
+export interface OSAttachment {
+  id: string
+  name: string
+  size: string
+  type: 'image' | 'pdf' | 'document'
+  url: string
+  uploadedAt: string
+  uploadedBy: string
+}
+
+export interface OSHistoryEvent {
+  id: string
+  timestamp: string
+  author: string
+  authorRole: string
+  action: string
+  details?: string
+  previousStatus?: OSStatus
+  nextStatus?: OSStatus
+}
+
 export interface WorkOrder {
   id: string
   code: string
   equipment: string
-  equipmentCode?: string
-  sector?: string
-  relativeTime: string
-  priority: 'Alta' | 'Média' | 'Baixa'
-  status: 'Aberta' | 'Em Andamento' | 'Aguardando Peça' | 'Concluída'
+  equipmentCode: string
+  sector: string
+  location: string
+  category: string
+  type: OSType
+  priority: OSPriority
+  status: OSStatus
   technician?: string
-  description?: string
-  openedAt?: string
-  type?: 'Corretiva' | 'Preventiva' | 'Preditiva'
+  requester: string
+  requesterSector: string
+  description: string
+  symptom?: string
+  cause?: string
+  solution?: string
+  openedAt: string
+  dueAt: string
+  scheduledFor?: string
+  relativeTime: string
+  isOverdue?: boolean
+  isCritical?: boolean
+  photoUrl?: string
+  totalTimeMinutes: number
+  materials: OSMaterial[]
+  timeEntries: OSTimeEntry[]
+  attachments: OSAttachment[]
+  history: OSHistoryEvent[]
 }
 
 export interface Equipment {
@@ -209,78 +283,587 @@ export const MOCK_SCHEDULE_DAYS = [
   },
 ]
 
-// Recent OS for Dashboard & OS Module
-export const MOCK_RECENT_OS: WorkOrder[] = [
+// Full list of Work Orders (OS) for Dashboard and OS Module
+export const MOCK_WORK_ORDERS: WorkOrder[] = [
   {
-    id: '1',
+    id: 'os-147',
     code: 'OS-2024-0147',
-    equipment: 'Prensa 03',
+    equipment: 'Prensa Hidráulica 300T',
     equipmentCode: 'PRE-003',
     sector: 'Estamparia A',
-    relativeTime: 'há 2h',
-    priority: 'Alta',
+    location: 'Galpão 02 - Linha 1',
+    category: 'Hidráulica',
+    type: 'Corretiva Emergencial',
+    priority: 'Crítica',
     status: 'Aberta',
-    description: 'Vazamento hidráulico na válvula direcional principal',
-    openedAt: '04/09 08:30',
-    type: 'Corretiva',
+    requester: 'Marcos Almeida',
+    requesterSector: 'Produção Turno A',
+    description: 'Vazamento hidráulico severo na válvula direcional principal do cilindro mestre.',
+    symptom: 'Perda de pressão no ciclo de estampagem e poça de óleo acumulada na base.',
+    openedAt: '04/09/2024 08:30',
+    dueAt: '04/09/2024 11:30',
+    relativeTime: 'há 2h',
+    isOverdue: false,
+    isCritical: true,
+    photoUrl: 'https://img.usecurling.com/p/600/400?q=hydraulic%20leak&color=crimson',
+    totalTimeMinutes: 0,
+    materials: [
+      {
+        id: 'mat-1',
+        code: 'VALV-DIR-24V',
+        name: 'Válvula Direcional Solenoide 24V DC',
+        quantity: 1,
+        unit: 'un',
+        cost: 650,
+        status: 'Requisitado',
+      },
+      {
+        id: 'mat-2',
+        code: 'VED-ORING-KIT',
+        name: 'Kit O-Rings NBR Diversos Tamanhos',
+        quantity: 2,
+        unit: 'kits',
+        cost: 45,
+        status: 'Requisitado',
+      },
+    ],
+    timeEntries: [],
+    attachments: [
+      {
+        id: 'att-1',
+        name: 'foto_vazamento_valvula.jpg',
+        size: '1.8 MB',
+        type: 'image',
+        url: 'https://img.usecurling.com/p/600/400?q=hydraulic%20leak',
+        uploadedAt: '04/09/2024 08:32',
+        uploadedBy: 'Marcos Almeida',
+      },
+    ],
+    history: [
+      {
+        id: 'hist-1',
+        timestamp: '04/09/2024 08:30',
+        author: 'Marcos Almeida',
+        authorRole: 'Operador / Produção',
+        action: 'Abertura de Chamado',
+        details: 'Chamado aberto com prioridade Crítica via terminal móvel do galpão.',
+        nextStatus: 'Aberta',
+      },
+    ],
   },
   {
-    id: '2',
+    id: 'os-146',
     code: 'OS-2024-0146',
-    equipment: 'Compressor 04',
+    equipment: 'Compressor Parafuso 75CV',
     equipmentCode: 'CMP-004',
     sector: 'Utilidades',
-    relativeTime: 'há 3h',
+    location: 'Central de Ar Comprimido',
+    category: 'Mecânica / Térmica',
+    type: 'Corretiva Emergencial',
     priority: 'Alta',
     status: 'Em Andamento',
-    description: 'Temperatura de descarga acima do limite de segurança (94°C)',
     technician: 'Carlos Mendes',
-    openedAt: '04/09 07:45',
-    type: 'Corretiva',
+    requester: 'Robson Silva',
+    requesterSector: 'Manutenção Geral',
+    description: 'Temperatura de descarga acima do limite de segurança (94°C) com alarme contínuo.',
+    symptom: 'Disparo intermitente do alarme térmico no painel eletrônico.',
+    openedAt: '04/09/2024 07:45',
+    dueAt: '04/09/2024 10:00',
+    relativeTime: 'há 3h',
+    isOverdue: true,
+    isCritical: true,
+    photoUrl:
+      'https://img.usecurling.com/p/600/400?q=air%20compressor%20industrial&color=darkslategray',
+    totalTimeMinutes: 105,
+    materials: [
+      {
+        id: 'mat-3',
+        code: 'LUB-ISO-68',
+        name: 'Óleo Hidráulico ISO VG 68',
+        quantity: 20,
+        unit: 'litros',
+        cost: 320,
+        status: 'Separado',
+      },
+    ],
+    timeEntries: [
+      {
+        id: 'time-1',
+        technician: 'Carlos Mendes',
+        role: 'Mecânico Sênior',
+        date: '04/09/2024',
+        startTime: '08:00',
+        endTime: '09:45',
+        durationMinutes: 105,
+        notes: 'Verificação do radiador de óleo e limpeza de aletas obstruídas por poeira.',
+      },
+    ],
+    attachments: [
+      {
+        id: 'att-2',
+        name: 'termografia_compressor.jpg',
+        size: '2.4 MB',
+        type: 'image',
+        url: 'https://img.usecurling.com/p/600/400?q=thermal%20inspection',
+        uploadedAt: '04/09/2024 08:15',
+        uploadedBy: 'Carlos Mendes',
+      },
+      {
+        id: 'att-3',
+        name: 'manual_cmp004_ar.pdf',
+        size: '4.1 MB',
+        type: 'pdf',
+        url: '#',
+        uploadedAt: '04/09/2024 07:46',
+        uploadedBy: 'Sistema PCM',
+      },
+    ],
+    history: [
+      {
+        id: 'hist-2',
+        timestamp: '04/09/2024 07:45',
+        author: 'Robson Silva',
+        authorRole: 'Supervisor PCM',
+        action: 'Abertura de OS',
+        nextStatus: 'Aberta',
+      },
+      {
+        id: 'hist-3',
+        timestamp: '04/09/2024 08:00',
+        author: 'Carlos Mendes',
+        authorRole: 'Mecânico Sênior',
+        action: 'Início do Atendimento',
+        details: 'Assumiu a OS e iniciou inspeção de temperatura no bloco de parafuso.',
+        previousStatus: 'Aberta',
+        nextStatus: 'Em Andamento',
+      },
+    ],
   },
   {
-    id: '3',
+    id: 'os-145',
     code: 'OS-2024-0145',
     equipment: 'Torno CNC 02',
     equipmentCode: 'TNC-002',
-    sector: 'Usinagem',
-    relativeTime: 'há 5h',
+    sector: 'Usinagem Pesada',
+    location: 'Bloco C - Célula 03',
+    category: 'Mecânica',
+    type: 'Corretiva Programada',
     priority: 'Média',
-    status: 'Aguardando Peça',
-    description: 'Substituição do rolamento do fuso principal eixo Z',
+    status: 'Aguardando Peça / Terceiro',
     technician: 'Roberto Santos',
-    openedAt: '03/09 16:10',
-    type: 'Corretiva',
+    requester: 'Lucas Silva',
+    requesterSector: 'Usinagem',
+    description:
+      'Substituição do rolamento de precisão do fuso principal eixo Z devido a vibração.',
+    symptom: 'Ruído metálico em alta rotação (>3500 RPM) e desvio dimensional nas peças.',
+    openedAt: '03/09/2024 16:10',
+    dueAt: '05/09/2024 18:00',
+    relativeTime: 'há 18h',
+    isOverdue: false,
+    photoUrl: 'https://img.usecurling.com/p/600/400?q=cnc%20lathe%20spindle',
+    totalTimeMinutes: 60,
+    materials: [
+      {
+        id: 'mat-4',
+        code: 'ROL-7008-C',
+        name: 'Rolamento de Contato Angular 7008-C',
+        quantity: 2,
+        unit: 'un',
+        cost: 890,
+        status: 'Requisitado',
+      },
+    ],
+    timeEntries: [
+      {
+        id: 'time-2',
+        technician: 'Roberto Santos',
+        role: 'Técnico Mecatrônico',
+        date: '03/09/2024',
+        startTime: '16:30',
+        endTime: '17:30',
+        durationMinutes: 60,
+        notes: 'Desmontagem da flange frontal do fuso e constatação de folga axial.',
+      },
+    ],
+    attachments: [
+      {
+        id: 'att-4',
+        name: 'laudo_vibracao_eixoZ.pdf',
+        size: '1.2 MB',
+        type: 'pdf',
+        url: '#',
+        uploadedAt: '03/09/2024 17:35',
+        uploadedBy: 'Roberto Santos',
+      },
+    ],
+    history: [
+      {
+        id: 'hist-4',
+        timestamp: '03/09/2024 16:10',
+        author: 'Lucas Silva',
+        authorRole: 'Operador CNC',
+        action: 'Chamado Aberto',
+        nextStatus: 'Aberta',
+      },
+      {
+        id: 'hist-5',
+        timestamp: '03/09/2024 16:25',
+        author: 'Roberto Santos',
+        authorRole: 'Técnico Mecatrônico',
+        action: 'Em Execução',
+        previousStatus: 'Aberta',
+        nextStatus: 'Em Andamento',
+      },
+      {
+        id: 'hist-6',
+        timestamp: '03/09/2024 17:40',
+        author: 'Roberto Santos',
+        authorRole: 'Técnico Mecatrônico',
+        action: 'Aguardando Peça',
+        details: 'Requisitado rolamento 7008-C com almoxarifado/fornecedor NSK. Previsão 05/09.',
+        previousStatus: 'Em Andamento',
+        nextStatus: 'Aguardando Peça / Terceiro',
+      },
+    ],
   },
   {
-    id: '4',
+    id: 'os-148',
+    code: 'OS-2024-0148',
+    equipment: 'Injetora Termoplástica 01',
+    equipmentCode: 'INJ-001',
+    sector: 'Injeção Plástica',
+    location: 'Galpão 01 - Linha 2',
+    category: 'Elétrica / Automação',
+    type: 'Corretiva Programada',
+    priority: 'Alta',
+    status: 'Aguardando Validação',
+    technician: 'Lucas Pereira',
+    requester: 'Juliana Costa',
+    requesterSector: 'Engenharia de Processos',
+    description: 'Falha intermitente no sensor indutivo de fechamento do molde.',
+    symptom: 'Parada súbita no ciclo automático indicando erro 402 no CLP.',
+    solution:
+      'Substituição do cabo do sensor indutivo M12 e recalibração da distância de aproximação.',
+    openedAt: '03/09/2024 11:00',
+    dueAt: '04/09/2024 12:00',
+    relativeTime: 'há 22h',
+    isOverdue: false,
+    photoUrl: 'https://img.usecurling.com/p/600/400?q=industrial%20sensor%20cable',
+    totalTimeMinutes: 140,
+    materials: [
+      {
+        id: 'mat-5',
+        code: 'SENS-IND-M12',
+        name: 'Sensor Indutivo PNP M12 Faceado',
+        quantity: 1,
+        unit: 'un',
+        cost: 180,
+        status: 'Aplicado',
+      },
+    ],
+    timeEntries: [
+      {
+        id: 'time-3',
+        technician: 'Lucas Pereira',
+        role: 'Eletrotécnico',
+        date: '03/09/2024',
+        startTime: '13:00',
+        endTime: '15:20',
+        durationMinutes: 140,
+        notes: 'Passagem de nova fiação na esteira porta-cabos e teste em 20 ciclos sem falha.',
+      },
+    ],
+    attachments: [
+      {
+        id: 'att-5',
+        name: 'relatorio_teste_20ciclos.pdf',
+        size: '640 KB',
+        type: 'pdf',
+        url: '#',
+        uploadedAt: '03/09/2024 15:30',
+        uploadedBy: 'Lucas Pereira',
+      },
+    ],
+    history: [
+      {
+        id: 'hist-7',
+        timestamp: '03/09/2024 11:00',
+        author: 'Juliana Costa',
+        authorRole: 'Engenheira de Processo',
+        action: 'Abertura de OS',
+        nextStatus: 'Aberta',
+      },
+      {
+        id: 'hist-8',
+        timestamp: '03/09/2024 13:00',
+        author: 'Lucas Pereira',
+        authorRole: 'Eletrotécnico',
+        action: 'Início dos Reparos',
+        previousStatus: 'Aberta',
+        nextStatus: 'Em Andamento',
+      },
+      {
+        id: 'hist-9',
+        timestamp: '03/09/2024 15:35',
+        author: 'Lucas Pereira',
+        authorRole: 'Eletrotécnico',
+        action: 'Submetido para Validação',
+        details: 'Serviço finalizado com sucesso técnico. Aguardando aceite formal da supervisão.',
+        previousStatus: 'Em Andamento',
+        nextStatus: 'Aguardando Validação',
+      },
+    ],
+  },
+  {
+    id: 'os-144',
     code: 'OS-2024-0144',
-    equipment: 'Esteira 07',
+    equipment: 'Esteira Transportadora Principal',
     equipmentCode: 'EST-007',
     sector: 'Linha de Montagem',
-    relativeTime: 'há 6h',
+    location: 'Linha 02 - Montagem Final',
+    category: 'Mecânica',
+    type: 'Preventiva',
     priority: 'Baixa',
     status: 'Concluída',
-    description: 'Ajuste de tensão da correia motora e lubrificação',
     technician: 'Lucas Pereira',
-    openedAt: '03/09 14:00',
-    type: 'Preventiva',
+    requester: 'Sistema PCM Automático',
+    requesterSector: 'PCM Dicorpo',
+    description: 'Ajuste de tensão da correia motora, reaperto de mancais e lubrificação.',
+    solution:
+      'Correia alinhada e tensionada conforme manual. Mancais engraxados com Graxa Azul EP2.',
+    openedAt: '03/09/2024 14:00',
+    dueAt: '03/09/2024 18:00',
+    relativeTime: 'há 1 dia',
+    isOverdue: false,
+    photoUrl: 'https://img.usecurling.com/p/600/400?q=conveyor%20belt%20motor',
+    totalTimeMinutes: 75,
+    materials: [
+      {
+        id: 'mat-6',
+        code: 'GRX-EP2-LUB',
+        name: 'Graxa Complexo de Lítio EP2',
+        quantity: 0.5,
+        unit: 'kg',
+        cost: 35,
+        status: 'Aplicado',
+      },
+    ],
+    timeEntries: [
+      {
+        id: 'time-4',
+        technician: 'Lucas Pereira',
+        role: 'Eletrotécnico',
+        date: '03/09/2024',
+        startTime: '14:15',
+        endTime: '15:30',
+        durationMinutes: 75,
+        notes: 'Manutenção preventiva executada sem interferência na linha.',
+      },
+    ],
+    attachments: [
+      {
+        id: 'att-6',
+        name: 'checklist_preventiva_est007.pdf',
+        size: '890 KB',
+        type: 'pdf',
+        url: '#',
+        uploadedAt: '03/09/2024 15:45',
+        uploadedBy: 'Lucas Pereira',
+      },
+    ],
+    history: [
+      {
+        id: 'hist-10',
+        timestamp: '03/09/2024 14:00',
+        author: 'Sistema PCM Automático',
+        authorRole: 'Sistema',
+        action: 'Geração Automática do Plano',
+        nextStatus: 'Aberta',
+      },
+      {
+        id: 'hist-11',
+        timestamp: '03/09/2024 14:15',
+        author: 'Lucas Pereira',
+        authorRole: 'Eletrotécnico',
+        action: 'Início da Execução',
+        previousStatus: 'Aberta',
+        nextStatus: 'Em Andamento',
+      },
+      {
+        id: 'hist-12',
+        timestamp: '03/09/2024 15:45',
+        author: 'Supervisor Manutenção',
+        authorRole: 'Supervisão',
+        action: 'Encerramento com Laudo Aprovado',
+        details: 'Checklist 100% preenchido e assinado digitalmente.',
+        previousStatus: 'Aguardando Validação',
+        nextStatus: 'Concluída',
+      },
+    ],
   },
   {
-    id: '5',
+    id: 'os-143',
     code: 'OS-2024-0143',
-    equipment: 'Caldeira 02',
+    equipment: 'Caldeira a Gás 02',
     equipmentCode: 'CAL-002',
     sector: 'Utilidades',
-    relativeTime: 'há 8h',
+    location: 'Casa de Caldeiras',
+    category: 'Térmica / NR-13',
+    type: 'Preventiva',
     priority: 'Média',
     status: 'Concluída',
-    description: 'Inspeção preventiva do queimador de gás e purgador',
     technician: 'Carlos Mendes',
-    openedAt: '03/09 10:20',
-    type: 'Preventiva',
+    requester: 'Eng. Segurança',
+    requesterSector: 'SESMT',
+    description:
+      'Inspeção preventiva do queimador de gás, teste de purgador e checagem de manômetro.',
+    solution: 'Regulagem da chama, desobstrução do purgador de vapor e calibração do pressostato.',
+    openedAt: '03/09/2024 10:20',
+    dueAt: '03/09/2024 15:00',
+    relativeTime: 'há 1 dia',
+    isOverdue: false,
+    photoUrl: 'https://img.usecurling.com/p/600/400?q=industrial%20boiler',
+    totalTimeMinutes: 180,
+    materials: [
+      {
+        id: 'mat-7',
+        code: 'VED-FLG-3POL',
+        name: 'Junta de Vedação Espiralada 3 pol',
+        quantity: 2,
+        unit: 'un',
+        cost: 110,
+        status: 'Aplicado',
+      },
+    ],
+    timeEntries: [
+      {
+        id: 'time-5',
+        technician: 'Carlos Mendes',
+        role: 'Mecânico Sênior',
+        date: '03/09/2024',
+        startTime: '10:30',
+        endTime: '13:30',
+        durationMinutes: 180,
+        notes: 'Inspeção com laudo emitido em conformidade com a NR-13.',
+      },
+    ],
+    attachments: [
+      {
+        id: 'att-7',
+        name: 'laudo_nr13_caldeira02.pdf',
+        size: '3.2 MB',
+        type: 'pdf',
+        url: '#',
+        uploadedAt: '03/09/2024 14:00',
+        uploadedBy: 'Carlos Mendes',
+      },
+    ],
+    history: [
+      {
+        id: 'hist-13',
+        timestamp: '03/09/2024 10:20',
+        author: 'Sistema PCM',
+        authorRole: 'Sistema',
+        action: 'Abertura Programada',
+        nextStatus: 'Aberta',
+      },
+      {
+        id: 'hist-14',
+        timestamp: '03/09/2024 14:05',
+        author: 'Carlos Mendes',
+        authorRole: 'Mecânico Sênior',
+        action: 'OS Finalizada',
+        previousStatus: 'Em Andamento',
+        nextStatus: 'Concluída',
+      },
+    ],
+  },
+  {
+    id: 'os-149',
+    code: 'OS-2024-0149',
+    equipment: 'Subestação Principal 13.8kV',
+    equipmentCode: 'SUB-001',
+    sector: 'Utilidades',
+    location: 'Pátio Elétrico Externo',
+    category: 'Elétrica / Média Tensão',
+    type: 'Preditiva',
+    priority: 'Alta',
+    status: 'Aberta',
+    requester: 'Planejador PCM',
+    requesterSector: 'PCM Dicorpo',
+    description: 'Inspeção termográfica periódica e reaperto nos barramentos do transformador 01.',
+    symptom: 'Agendamento quinzenal de rotina preditiva.',
+    openedAt: '04/09/2024 09:00',
+    dueAt: '04/09/2024 17:00',
+    scheduledFor: 'Hoje às 14:30',
+    relativeTime: 'há 1h',
+    isOverdue: false,
+    photoUrl: 'https://img.usecurling.com/p/600/400?q=electrical%20substation%20panel',
+    totalTimeMinutes: 0,
+    materials: [],
+    timeEntries: [],
+    attachments: [],
+    history: [
+      {
+        id: 'hist-15',
+        timestamp: '04/09/2024 09:00',
+        author: 'Planejador PCM',
+        authorRole: 'PCM',
+        action: 'Ordem Emitida',
+        nextStatus: 'Aberta',
+      },
+    ],
+  },
+  {
+    id: 'os-150',
+    code: 'OS-2024-0150',
+    equipment: 'Ponte Rolante 10T',
+    equipmentCode: 'PON-010',
+    sector: 'Almoxarifado Geral',
+    location: 'Armazém de Matéria-Prima',
+    category: 'Mecânica / Elevação',
+    type: 'Corretiva Emergencial',
+    priority: 'Crítica',
+    status: 'Aberta',
+    requester: 'Valdir Santos',
+    requesterSector: 'Logística',
+    description: 'Cabo de aço de içamento com sinais de desgaste e arames rompidos na ponta.',
+    symptom: 'Alarme sonoro de fim de curso descalibrado e risco iminente de queda de carga.',
+    openedAt: '04/09/2024 06:15',
+    dueAt: '04/09/2024 09:00',
+    relativeTime: 'há 4h',
+    isOverdue: true,
+    isCritical: true,
+    photoUrl: 'https://img.usecurling.com/p/600/400?q=steel%20wire%20rope%20crane',
+    totalTimeMinutes: 0,
+    materials: [
+      {
+        id: 'mat-8',
+        code: 'CAB-ACO-16MM',
+        name: 'Cabo de Aço Polido 16mm Alma de Fibra (40m)',
+        quantity: 1,
+        unit: 'rolo',
+        cost: 1450,
+        status: 'Requisitado',
+      },
+    ],
+    timeEntries: [],
+    attachments: [],
+    history: [
+      {
+        id: 'hist-16',
+        timestamp: '04/09/2024 06:15',
+        author: 'Valdir Santos',
+        authorRole: 'Operador Logística',
+        action: 'Chamado Aberto com Máquina Interditada',
+        nextStatus: 'Aberta',
+      },
+    ],
   },
 ]
+
+// Backward compatibility alias for legacy references
+export const MOCK_RECENT_OS: WorkOrder[] = MOCK_WORK_ORDERS.slice(0, 5)
 
 // 4 Critical Equipments with availability
 export const MOCK_CRITICAL_EQUIPMENT: Equipment[] = [

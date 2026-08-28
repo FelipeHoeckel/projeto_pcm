@@ -1,0 +1,168 @@
+import React from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  Clock,
+  User,
+  MapPin,
+  AlertTriangle,
+  Flame,
+  ChevronRight,
+  Paperclip,
+  Package,
+} from 'lucide-react'
+import { PriorityBadge } from '@/components/common/PriorityBadge'
+import { StatusBadge } from '@/components/common/StatusBadge'
+import { WorkOrder } from '@/data/mockData'
+import { cn } from '@/lib/utils'
+
+interface OsCardProps {
+  order: WorkOrder
+  onSelect?: (order: WorkOrder) => void
+  showStatus?: boolean
+  compact?: boolean
+  className?: string
+}
+
+export const OsCard: React.FC<OsCardProps> = ({
+  order,
+  onSelect,
+  showStatus = false,
+  compact = false,
+  className,
+}) => {
+  const navigate = useNavigate()
+
+  const handleClick = () => {
+    if (onSelect) {
+      onSelect(order)
+    } else {
+      navigate(`/chamados-os/${order.id}`)
+    }
+  }
+
+  const isCritical = order.priority === 'Crítica' || order.isCritical
+  const isOverdue = order.isOverdue
+
+  return (
+    <div
+      onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          handleClick()
+        }
+      }}
+      className={cn(
+        'group relative bg-card text-card-foreground border rounded-[10px] p-3.5 sm:p-4 text-left transition-all duration-200 cursor-pointer select-none outline-none',
+        'hover:border-border/90 hover:shadow-lg dark:hover:shadow-black/50 hover:-translate-y-0.5',
+        'focus-visible:ring-2 focus-visible:ring-[#E63946]',
+        isCritical && 'border-l-4 border-l-[#E63946] bg-primary/[0.02]',
+        isOverdue && 'border-amber-500/50 bg-amber-500/[0.02]',
+        !isCritical && !isOverdue && 'border-border',
+        className,
+      )}
+    >
+      {/* Top Bar: OS Code, Critical / Overdue Badges & Priority */}
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="font-condensed font-bold text-sm tracking-wide text-foreground group-hover:text-[#E63946] transition-colors">
+            {order.code}
+          </span>
+          {isCritical && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#E63946]/20 text-[#FF5A67] border border-[#E63946]/40 text-[10px] font-condensed font-bold uppercase tracking-wider animate-pulse">
+              <Flame size={11} className="text-[#E63946]" />
+              Crítica
+            </span>
+          )}
+          {isOverdue && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/40 text-[10px] font-condensed font-bold uppercase tracking-wider">
+              <AlertTriangle size={11} />
+              Atrasada
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          <PriorityBadge priority={order.priority} />
+          {showStatus && <StatusBadge status={order.status} />}
+        </div>
+      </div>
+
+      {/* Equipment & Code */}
+      <div className="mb-2">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <span className="truncate">{order.equipment}</span>
+          <span className="text-[10px] font-mono text-muted-foreground px-1.5 py-0.2 rounded bg-muted flex-shrink-0">
+            {order.equipmentCode}
+          </span>
+        </div>
+        <div className="flex items-center gap-1 text-[11px] text-muted-foreground font-sans mt-0.5">
+          <MapPin size={11} className="text-muted-foreground/70 flex-shrink-0" />
+          <span className="truncate">
+            {order.sector} • {order.location}
+          </span>
+        </div>
+      </div>
+
+      {/* Description */}
+      {!compact && (
+        <p className="text-xs text-muted-foreground font-sans line-clamp-2 leading-relaxed mb-3">
+          {order.description}
+        </p>
+      )}
+
+      {/* Footer Info: Responsible, Badges count, Time / Due */}
+      <div className="pt-2.5 border-t border-border/50 flex items-center justify-between gap-2 text-[11px] text-muted-foreground font-sans">
+        <div className="flex items-center gap-1.5 min-w-0 truncate">
+          <User size={12} className="text-muted-foreground/70 flex-shrink-0" />
+          <span className="truncate">
+            {order.technician ? (
+              <strong className="text-foreground/90 font-medium">{order.technician}</strong>
+            ) : (
+              <span className="italic text-muted-foreground/80">Sem responsável</span>
+            )}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {order.attachments.length > 0 && (
+            <span
+              className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground"
+              title={`${order.attachments.length} anexo(s)`}
+            >
+              <Paperclip size={11} />
+              {order.attachments.length}
+            </span>
+          )}
+
+          {order.materials.length > 0 && (
+            <span
+              className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground"
+              title={`${order.materials.length} material(is)`}
+            >
+              <Package size={11} />
+              {order.materials.length}
+            </span>
+          )}
+
+          <div
+            className={cn(
+              'inline-flex items-center gap-1 font-condensed uppercase tracking-wider text-[10px]',
+              isOverdue ? 'text-[#FF5A67] font-bold' : 'text-muted-foreground',
+            )}
+          >
+            <Clock size={11} />
+            <span>{order.relativeTime}</span>
+          </div>
+
+          <ChevronRight
+            size={14}
+            className="text-muted-foreground/50 group-hover:text-[#E63946] group-hover:translate-x-0.5 transition-all"
+          />
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -32,11 +32,18 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className, sho
           label: st === 'Em Manutenção' ? 'EM MANUTENÇÃO' : 'EM ANDAMENTO',
         }
       case 'Aguardando Peça':
+      case 'Aguardando Peça / Terceiro':
       case 'Atenção':
         return {
           container: 'bg-[#4DA3FF]/15 text-[#4DA3FF] border-[#4DA3FF]/30',
           dot: 'bg-[#4DA3FF]',
-          label: st === 'Atenção' ? 'ATENÇÃO' : 'AGUARDANDO PEÇA',
+          label: st === 'Atenção' ? 'ATENÇÃO' : 'AGUARDANDO PEÇA / TERCEIRO',
+        }
+      case 'Aguardando Validação':
+        return {
+          container: 'bg-[#C084FC]/15 text-[#C084FC] border-[#C084FC]/30',
+          dot: 'bg-[#C084FC]',
+          label: 'AGUARDANDO VALIDAÇÃO',
         }
       case 'Concluída':
       case 'Operacional':

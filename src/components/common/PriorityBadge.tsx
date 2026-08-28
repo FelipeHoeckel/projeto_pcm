@@ -9,6 +9,12 @@ interface PriorityBadgeProps {
 export const PriorityBadge: React.FC<PriorityBadgeProps> = ({ priority, className }) => {
   const getStyles = (p: string) => {
     switch (p) {
+      case 'Crítica':
+        return {
+          container: 'bg-[#E63946]/25 text-[#FF5A67] border-[#E63946]/50 animate-pulse',
+          dot: 'bg-[#E63946]',
+          label: 'CRÍTICA',
+        }
       case 'Alta':
         return {
           container: 'bg-[#E63946]/15 text-[#FF5A67] border-[#E63946]/30',
