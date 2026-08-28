@@ -1,18 +1,24 @@
 /* Main App Component - Handles routing (using react-router-dom), providers and shell */
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ThemeProvider } from '@/context/ThemeContext'
 import Layout from '@/components/Layout'
 
-// Route Pages
-import Index from '@/pages/Index'
-import OrdensDeServico from '@/pages/OrdensDeServico'
+// 9 Core Module Route Pages
+import Index from '@/pages/Index' // 1. Dashboard
+import ChamadosOS from '@/pages/ChamadosOS' // 2. Chamados / OS
+import Calendario from '@/pages/Calendario' // 3. Calendário
+import Estoque from '@/pages/Estoque' // 4. Estoque
+import Terceirizados from '@/pages/Terceirizados' // 5. Terceirizados
+import Preventivas from '@/pages/Preventivas' // 6. Preventivas
+import QrCode from '@/pages/QrCode' // 7. QR Code
+import Relatorios from '@/pages/Relatorios' // 8. Relatórios
+import Administracao from '@/pages/Administracao' // 9. Administração
+
+// Secondary / Alias Pages & Fallbacks
 import Equipamentos from '@/pages/Equipamentos'
-import Planejamento from '@/pages/Planejamento'
-import Indicadores from '@/pages/Indicadores'
-import Configuracoes from '@/pages/Configuracoes'
 import NotFound from '@/pages/NotFound'
 
 const App = () => (
@@ -23,12 +29,43 @@ const App = () => (
         <Sonner position="top-right" />
         <Routes>
           <Route element={<Layout />}>
+            {/* 1. Dashboard */}
             <Route path="/" element={<Index />} />
-            <Route path="/ordens-de-servico" element={<OrdensDeServico />} />
+            <Route path="/dashboard" element={<Navigate to="/" replace />} />
+
+            {/* 2. Chamados / OS */}
+            <Route path="/chamados-os" element={<ChamadosOS />} />
+            <Route path="/ordens-de-servico" element={<Navigate to="/chamados-os" replace />} />
+            <Route path="/os" element={<Navigate to="/chamados-os" replace />} />
+
+            {/* 3. Calendário */}
+            <Route path="/calendario" element={<Calendario />} />
+            <Route path="/planejamento" element={<Navigate to="/calendario" replace />} />
+
+            {/* 4. Estoque */}
+            <Route path="/estoque" element={<Estoque />} />
+            <Route path="/almoxarifado" element={<Navigate to="/estoque" replace />} />
+
+            {/* 5. Terceirizados */}
+            <Route path="/terceirizados" element={<Terceirizados />} />
+
+            {/* 6. Preventivas */}
+            <Route path="/preventivas" element={<Preventivas />} />
+
+            {/* 7. QR Code */}
+            <Route path="/qr-code" element={<QrCode />} />
+            <Route path="/qrcode" element={<Navigate to="/qr-code" replace />} />
+
+            {/* 8. Relatórios */}
+            <Route path="/relatorios" element={<Relatorios />} />
+            <Route path="/indicadores" element={<Navigate to="/relatorios" replace />} />
+
+            {/* 9. Administração */}
+            <Route path="/administracao" element={<Administracao />} />
+            <Route path="/configuracoes" element={<Navigate to="/administracao" replace />} />
+
+            {/* Auxiliary pages */}
             <Route path="/equipamentos" element={<Equipamentos />} />
-            <Route path="/planejamento" element={<Planejamento />} />
-            <Route path="/indicadores" element={<Indicadores />} />
-            <Route path="/configuracoes" element={<Configuracoes />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
