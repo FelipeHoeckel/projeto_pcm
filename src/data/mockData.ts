@@ -46,6 +46,13 @@ export interface CalendarEvent {
   location?: string
   tags?: string[]
 
+  // Vínculos operacionais visíveis no Calendário
+  hasLinks?: boolean
+  linkCount?: number
+  isAttentionPoint?: boolean
+  parentOrderCode?: string
+  linkedOrderCodes?: string[]
+
   // Fields specific to Unavailability Blocks (non-OS events)
   isUnavailabilityBlock?: boolean
   unavailabilityReason?: string // Free text reason (Motivo livre)
@@ -174,6 +181,36 @@ export interface OSHistoryEvent {
   nextStatus?: OSStatus
 }
 
+export type OSLinkType = 'pai' | 'filha' | 'relacionada'
+
+export interface OSLink {
+  id: string
+  sourceOrderId: string
+  sourceOrderCode: string
+  targetOrderId: string
+  targetOrderCode: string
+  type: OSLinkType
+  description?: string
+  isAttentionPoint?: boolean
+  attentionReason?: string
+  createdAt: string
+  createdBy: string
+}
+
+export interface OSAttentionPoint {
+  id: string
+  linkId: string
+  targetOrderId: string
+  targetOrderCode: string
+  targetOrderTitle: string
+  targetOrderStatus?: OSStatus
+  targetEquipment?: string
+  reason: string
+  direction: 'impacta' | 'depende_de'
+  createdAt: string
+  createdBy: string
+}
+
 export interface WorkOrder {
   id: string
   code: string
@@ -207,6 +244,13 @@ export interface WorkOrder {
   timeEntries: OSTimeEntry[]
   attachments: OSAttachment[]
   history: OSHistoryEvent[]
+
+  // Estrutura de Vínculos e Dependências entre OS
+  links?: OSLink[]
+  isAttentionPoint?: boolean // Indica se esta OS é ou possui um ponto de atenção crítico
+  parentOrderId?: string // Referência direta para OS Pai
+  parentOrderCode?: string
+  childOrderIds?: string[] // IDs das subordens / OSs Filhas
 }
 
 // ==================== CADASTROS MESTRE DICORPO ====================
@@ -2729,9 +2773,13 @@ export const MOCK_OPERATIONAL_EVENTS: CalendarEvent[] = [
     workOrderCode: 'OS-2024-0147',
     workOrderStatus: 'Aberta',
     priority: 'Crítica',
+    hasLinks: true,
+    linkCount: 1,
+    isAttentionPoint: true,
+    linkedOrderCodes: ['OS-2024-0153 (Filha)'],
     description:
       'Vazamento hidráulico severo na válvula direcional principal do cilindro mestre. Substituição de solenóide e kit de O-Rings NBR.',
-    tags: ['OS-2024-0147', 'Emergencial', 'Crítica', 'Hidráulica'],
+    tags: ['OS-2024-0147', 'Emergencial', 'Crítica', 'Hidráulica', 'OS-Pai'],
   },
   // 2. OS-2024-0146 (Corretiva Compressor Parafuso 75CV)
   {
@@ -2777,9 +2825,13 @@ export const MOCK_OPERATIONAL_EVENTS: CalendarEvent[] = [
     workOrderCode: 'OS-2024-0145',
     workOrderStatus: 'Aguardando Peça / Terceiro',
     priority: 'Média',
+    hasLinks: true,
+    linkCount: 1,
+    isAttentionPoint: true,
+    linkedOrderCodes: ['OS-2024-0155 (Filha)'],
     description:
       'Substituição do rolamento de precisão do fuso principal eixo Z devido a vibração metálica em alta rotação.',
-    tags: ['OS-2024-0145', 'Usinagem', 'Rolamento'],
+    tags: ['OS-2024-0145', 'Usinagem', 'Rolamento', 'OS-Pai'],
   },
   // 4. OS-2024-0148 (Injetora Termoplástica 01)
   {
@@ -2998,9 +3050,13 @@ export const MOCK_OPERATIONAL_EVENTS: CalendarEvent[] = [
     workOrderCode: 'OS-2024-0153',
     workOrderStatus: 'Aberta',
     priority: 'Alta',
+    hasLinks: true,
+    linkCount: 1,
+    parentOrderCode: 'OS-2024-0147',
+    isAttentionPoint: true,
     description:
       'Auditoria técnica especializada em sistema de alta pressão (250 bar) e revisão de acumuladores de nitrogênio.',
-    tags: ['OS-2024-0153', 'Terceirizado', 'Alta Pressão'],
+    tags: ['OS-2024-0153', 'Terceirizado', 'Alta Pressão', 'OS-Filha'],
   },
   // 13. OS-2024-0150 (Emergencial Ponte Rolante Interditada)
   {

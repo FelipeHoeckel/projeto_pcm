@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Activity,
   Cpu,
+  Link2,
 } from 'lucide-react'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -51,6 +52,10 @@ export const OsCard: React.FC<OsCardProps> = ({
   const isPreditiva = order.type === 'Preditiva'
   const isFromAsset =
     order.origin === 'ativo_recorrente' || Boolean(order.programmedDetails?.generatedAutomatically)
+  const hasLinks = Boolean(order.links && order.links.length > 0)
+  const isAttention = Boolean(order.isAttentionPoint)
+  const isChild = Boolean(order.parentOrderId || order.parentOrderCode)
+  const isParent = Boolean(order.childOrderIds && order.childOrderIds.length > 0)
 
   return (
     <div
@@ -118,6 +123,33 @@ export const OsCard: React.FC<OsCardProps> = ({
               Ativo
             </span>
           )}
+          {isParent && (
+            <span
+              title="Esta OS possui subordens dependentes (OS Pai)"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#4DA3FF]/15 text-[#4DA3FF] border border-[#4DA3FF]/30 text-[9px] font-condensed font-bold uppercase tracking-wider"
+            >
+              <Link2 size={9} />
+              OS Pai
+            </span>
+          )}
+          {isChild && (
+            <span
+              title={`Esta OS é uma subordem vinculada a ${order.parentOrderCode || 'OS Pai'}`}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[9px] font-condensed font-bold uppercase tracking-wider"
+            >
+              <Link2 size={9} />
+              OS Filha
+            </span>
+          )}
+          {isAttention && (
+            <span
+              title="Ponto de Atenção Crítico: Dependência direta ou bloqueio em outra OS"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/40 text-[9px] font-condensed font-bold uppercase tracking-wider animate-pulse"
+            >
+              <AlertTriangle size={9} />
+              Atenção
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -176,6 +208,16 @@ export const OsCard: React.FC<OsCardProps> = ({
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
+          {hasLinks && (
+            <span
+              className="inline-flex items-center gap-0.5 text-[10px] text-[#E63946] font-bold"
+              title={`${order.links?.length} vínculo(s) entre OS`}
+            >
+              <Link2 size={11} />
+              {order.links?.length}
+            </span>
+          )}
+
           {order.attachments.length > 0 && (
             <span
               className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground"

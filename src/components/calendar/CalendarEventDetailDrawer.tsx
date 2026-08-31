@@ -19,6 +19,7 @@ import {
   CalendarDays,
   Sparkles,
   Tag,
+  Link2,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
@@ -251,6 +252,41 @@ export const CalendarEventDetailDrawer: React.FC<CalendarEventDetailDrawerProps>
                   </div>
                 )}
               </div>
+            )}
+
+            {/* Vínculos Operacionais e Dependências no Drawer */}
+            {event.hasLinks && (
+              <div className="p-3.5 rounded-lg border border-[#E63946]/30 bg-[#E63946]/5 space-y-1 sm:col-span-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-[#E63946] flex items-center gap-1">
+                    <Link2 size={12} />
+                    VÍNCULOS ENTRE ORDENS DE SERVIÇO
+                  </span>
+                  {event.isAttentionPoint && (
+                    <span className="text-[10px] text-[#FFB020] font-bold flex items-center gap-1 uppercase">
+                      <AlertTriangle size={11} /> Ponto de Atenção Crítico
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-foreground font-sans">
+                  {event.parentOrderCode ? (
+                    <span>
+                      Esta ordem é uma subordem filha vinculada a{' '}
+                      <strong className="text-[#E63946]">{event.parentOrderCode}</strong>.
+                    </span>
+                  ) : event.linkedOrderCodes && event.linkedOrderCodes.length > 0 ? (
+                    <span>
+                      Ordens vinculadas:{' '}
+                      <strong className="text-[#E63946]">
+                        {event.linkedOrderCodes.join(', ')}
+                      </strong>
+                    </span>
+                  ) : (
+                    <span>Possui dependências e vínculos cadastrados no fluxo principal.</span>
+                  )}
+                </div>
+              </div>
+            )}
             )}
 
             <div className="p-3.5 rounded-lg border border-border bg-background/40 space-y-1">

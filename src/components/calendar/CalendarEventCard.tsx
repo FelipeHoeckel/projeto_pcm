@@ -16,6 +16,7 @@ import {
   CalendarOff,
   ExternalLink,
   Lock,
+  Link2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -246,7 +247,7 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
         ) : (
           <div>
             {event.workOrderId && (
-              <div className="flex items-center gap-1.5 mb-0.5">
+              <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
                 <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-[#E63946]/20 text-[#FF5A67] border border-[#E63946]/30 inline-flex items-center gap-1">
                   <Wrench size={10} />
                   {event.workOrderCode || 'OS Vinculada'}
@@ -254,6 +255,24 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
                 {event.workOrderStatus && (
                   <span className="text-[9px] font-condensed uppercase text-muted-foreground px-1 bg-background/60 rounded border border-border">
                     {event.workOrderStatus}
+                  </span>
+                )}
+                {event.hasLinks && (
+                  <span
+                    title="Possui vínculos ou subordens dependentes"
+                    className="inline-flex items-center gap-0.5 text-[9px] font-condensed font-bold uppercase px-1.5 py-0.2 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30"
+                  >
+                    <Link2 size={9} />
+                    {event.parentOrderCode ? `Filha de ${event.parentOrderCode}` : 'Vínculos'}
+                  </span>
+                )}
+                {event.isAttentionPoint && (
+                  <span
+                    title="Ponto de Atenção: Dependência crítica associada"
+                    className="inline-flex items-center gap-0.5 text-[9px] font-condensed font-bold uppercase px-1.5 py-0.2 rounded bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/40 animate-pulse"
+                  >
+                    <AlertTriangle size={9} />
+                    Atenção
                   </span>
                 )}
               </div>

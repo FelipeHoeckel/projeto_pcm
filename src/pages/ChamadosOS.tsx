@@ -28,17 +28,26 @@ import { OsKanbanColumn } from '@/components/os/OsKanbanColumn'
 import { OsTable } from '@/components/os/OsTable'
 import { OsFormModal } from '@/components/os/OsFormModal'
 import { Chip } from '@/components/common/Chip'
-import { MOCK_WORK_ORDERS, WorkOrder, OSStatus, OSPriority, OSType } from '@/data/mockData'
+import { WorkOrder, OSStatus, OSPriority, OSType } from '@/data/mockData'
+import { osStore } from '@/data/osStore'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/use-toast'
+import { Link2 } from 'lucide-react'
 
 export default function ChamadosOS() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const { toast } = useToast()
 
-  // Persistent Orders in State (mock data)
-  const [orders, setOrders] = useState<WorkOrder[]>(MOCK_WORK_ORDERS)
+  // Sincronização com o store reativo
+  const [orders, setOrders] = useState<WorkOrder[]>(osStore.getOrders())
+
+  React.useEffect(() => {
+    const unsubscribe = osStore.subscribe(() => {
+      setOrders(osStore.getOrders())
+    })
+    return unsubscribe
+  }, [])
   const [viewMode, setViewMode] = useState<'kanban' | 'lista'>('kanban')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [selectedStatusForNew, setSelectedStatusForNew] = useState<OSStatus>('Aberta')
@@ -83,6 +92,10 @@ export default function ChamadosOS() {
       rawTypeParam === 'preditiva' ||
       rawOriginParam === 'programada' ||
       rawOriginParam === 'ativo',
+  )
+  const [onlyLinked, setOnlyLinked] = useState<boolean>(searchParams.get('vinculos') === 'true')
+  const [onlyAttentionPoints, setOnlyAttentionPoints] = useState<boolean>(
+    searchParams.get('atencao') === 'true',
   )
   // Sorting
   const [sortBy, setSortBy] = useState<'code' | 'priority' | 'status' | 'openedAt'>('openedAt')
@@ -191,6 +204,16 @@ export default function ChamadosOS() {
         return false
       }
 
+      // Only Linked (Vínculos e Dependências)
+      if (onlyLinked && !(order.links && order.links.length > 0)) {
+        return false
+      }
+
+      // Only Attention Points
+      if (onlyAttentionPoints && !order.isAttentionPoint) {
+        return false
+      }
+
       return true
     })
   }, [
@@ -204,8 +227,9 @@ export default function ChamadosOS() {
     onlyOverdue,
     onlyCritical,
     onlyThirdParty,
+    onlyLinked,
+    onlyAttentionPoints,
   ])
-
   // Sort logic for list view
   const sortedOrders = useMemo(() => {
     const sorted = [...filteredOrders]
@@ -239,7 +263,7 @@ export default function ChamadosOS() {
 
   // Handlers
   const handleCreateOrder = (newOrder: WorkOrder) => {
-    setOrders((prev) => [newOrder, ...prev])
+    osStore.createOrder(newOrder)
   }
 
   const handleOpenModal = (status: OSStatus = 'Aberta') => {
@@ -258,6 +282,8 @@ export default function ChamadosOS() {
     setOnlyCritical(false)
     setOnlyThirdParty(false)
     setOnlyProgrammed(false)
+    setOnlyLinked(false)
+    setOnlyAttentionPoints(false)
     setSearchParams({})
   }
 
@@ -394,6 +420,36 @@ export default function ChamadosOS() {
               {thirdPartyTotal} Serviço{thirdPartyTotal > 1 ? 's' : ''} de Terceiros
             </button>
           )}
+
+          {/* Filtro Rápido de Vínculos & Dependências */}
+          <button
+            type="button"
+            onClick={() => setOnlyLinked(!onlyLinked)}
+            className={cn(
+              'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-condensed font-bold uppercase transition-all',
+              onlyLinked
+                ? 'bg-[#E63946] text-white shadow-sm'
+                : 'bg-muted text-foreground border border-border hover:bg-muted/80',
+            )}
+          >
+            <Link2 size={12} className="text-[#E63946]" />
+            Com Vínculos / Subordens
+          </button>
+
+          {/* Filtro Rápido de Ponto de Atenção */}
+          <button
+            type="button"
+            onClick={() => setOnlyAttentionPoints(!onlyAttentionPoints)}
+            className={cn(
+              'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-condensed font-bold uppercase transition-all',
+              onlyAttentionPoints
+                ? 'bg-[#FFB020] text-black font-bold shadow-sm'
+                : 'bg-[#FFB020]/15 text-[#FFB020] border border-[#FFB020]/30 hover:bg-[#FFB020]/25',
+            )}
+          >
+            <AlertTriangle size={12} />
+            Pontos de Atenção ⚠️
+          </button>
         </div>
 
         <div className="flex items-center gap-2 text-muted-foreground font-sans text-[11px]">

@@ -29,7 +29,17 @@ import {
   Info,
   Check,
   Sparkles,
+  Link2,
+  GitBranch,
+  CornerDownRight,
+  HelpCircle,
+  Eye,
+  PlusCircle,
+  Flame,
+  ArrowRight,
+  Unlink,
 } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   WorkOrder,
   OSMaterial,
@@ -38,11 +48,16 @@ import {
   OSHistoryEvent,
   ThirdPartyServiceDetails,
   StockItem,
+  OSLink,
+  OSLinkType,
+  OSAttentionPoint,
 } from '@/data/mockData'
 import { stockStore, StockMovement, PurchaseRequest, PurchasePriority } from '@/data/estoqueStore'
+import { osStore } from '@/data/osStore'
 import { OsTimer } from '@/components/os/OsTimer'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
+import { OsFormModal } from '@/components/os/OsFormModal'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -52,11 +67,12 @@ interface OsDetailTabsProps {
 }
 
 export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder }) => {
-  const [activeTab, setActiveTab] = useState<
-    'abertura' | 'andamento' | 'tempo' | 'materiais' | 'anexos' | 'historico'
-  >('abertura')
-
+  const navigate = useNavigate()
   const { toast } = useToast()
+
+  const [activeTab, setActiveTab] = useState<
+    'abertura' | 'andamento' | 'tempo' | 'materiais' | 'anexos' | 'vinculos' | 'historico'
+  >('abertura')
 
   // Sincronização com o store reativo de Estoque
   const [stockItems, setStockItems] = useState<StockItem[]>(stockStore.getItems())
@@ -67,14 +83,47 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
     stockStore.getPurchaseRequestsByOS(order.id || order.code),
   )
 
+  // Sincronização com o store reativo de OS e Vínculos
+  const [allOrders, setAllOrders] = useState<WorkOrder[]>(osStore.getOrders())
+  const [osLinks, setOsLinks] = useState<OSLink[]>(osStore.getLinksForOrder(order.id))
+  const [attentionPoints, setAttentionPoints] = useState<OSAttentionPoint[]>(
+    osStore.getAttentionPointsForOrder(order.id),
+  )
+
+  // Estado para vincular nova OS existente
+  const [isLinkingModalOpen, setIsLinkingModalOpen] = useState(false)
+  const [linkTargetOrderId, setLinkTargetOrderId] = useState<string>('')
+  const [linkType, setLinkType] = useState<OSLinkType>('filha')
+  const [linkDescription, setLinkDescription] = useState('')
+  const [linkIsAttentionPoint, setLinkIsAttentionPoint] = useState(false)
+  const [linkAttentionReason, setLinkAttentionReason] = useState('')
+
+  // Estado para criar NOVA OS diretamente vinculada a esta
+  const [isCreateLinkedOsModalOpen, setIsCreateLinkedOsModalOpen] = useState(false)
+  const [createdLinkRelation, setCreatedLinkRelation] = useState<OSLinkType>('filha')
+
   useEffect(() => {
-    const unsubscribe = stockStore.subscribe(() => {
+    const unsubscribeStock = stockStore.subscribe(() => {
       setStockItems(stockStore.getItems())
       setOsMovements(stockStore.getMovementsByOS(order.id || order.code))
       setOsPurchaseRequests(stockStore.getPurchaseRequestsByOS(order.id || order.code))
     })
-    return unsubscribe
+    const unsubscribeOs = osStore.subscribe(() => {
+      setAllOrders(osStore.getOrders())
+      setOsLinks(osStore.getLinksForOrder(order.id))
+      setAttentionPoints(osStore.getAttentionPointsForOrder(order.id))
+    })
+    return () => {
+      unsubscribeStock()
+      unsubscribeOs()
+    }
   }, [order.id, order.code])
+
+  // Atualiza vínculos se a prop order mudar
+  useEffect(() => {
+    setOsLinks(osStore.getLinksForOrder(order.id))
+    setAttentionPoints(osStore.getAttentionPointsForOrder(order.id))
+  }, [order.id])
 
   // Sub-forms local states para Retirada de Estoque
   const [selectedStockItemId, setSelectedStockItemId] = useState<string>(
@@ -389,6 +438,120 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
   // Itens com saldo crítico/baixo no almoxarifado
   const lowStockItems = stockItems.filter((i) => i.status === 'critical' || i.status === 'low')
 
+  // Handlers para criação de vínculo e ponto de atenção
+  const handleCreateLink = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!linkTargetOrderId) {
+      toast({
+        variant: 'destructive',
+        title: 'Selecione uma OS',
+        description: 'Escolha a ordem de serviço que deseja vincular.',
+      })
+      return
+    }
+
+    const res = osStore.addLink({
+      sourceOrderId: order.id,
+      targetOrderId: linkTargetOrderId,
+      type: linkType,
+      description: linkDescription,
+      isAttentionPoint: linkIsAttentionPoint,
+      attentionReason: linkAttentionReason,
+      authorName: order.technician || 'Você (Operador PCM)',
+    })
+
+    if (!res.success) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao criar vínculo',
+        description: res.error || 'Não foi possível vincular as ordens.',
+      })
+      return
+    }
+
+    const updated = osStore.getOrderById(order.id)
+    if (updated && onUpdateOrder) {
+      onUpdateOrder(updated)
+    }
+
+    setIsLinkingModalOpen(false)
+    setLinkTargetOrderId('')
+    setLinkDescription('')
+    setLinkIsAttentionPoint(false)
+    setLinkAttentionReason('')
+
+    toast({
+      title: 'Vínculo criado com sucesso!',
+      description: `Relação operacional estabelecida e registrada na trilha de auditoria.`,
+    })
+  }
+
+  const handleToggleAttentionPoint = (link: OSLink) => {
+    const nextState = !link.isAttentionPoint
+    let reason = link.attentionReason
+    if (nextState && !reason) {
+      reason =
+        prompt('Informe o motivo do Ponto de Atenção:') ||
+        'Dependência crítica de manutenção na planta.'
+    }
+
+    osStore.toggleAttentionPoint(link.id, nextState, reason, order.technician || 'Operador PCM')
+    const updated = osStore.getOrderById(order.id)
+    if (updated && onUpdateOrder) {
+      onUpdateOrder(updated)
+    }
+
+    toast({
+      title: nextState ? 'Marcado como Ponto de Atenção ⚠️' : 'Ponto de atenção desmarcado',
+      description: nextState
+        ? 'As ordens vinculadas agora evidenciam o alerta crítico no detalhe, lista e calendário.'
+        : 'Alerta removido.',
+    })
+  }
+
+  const handleRemoveLink = (linkId: string) => {
+    if (window.confirm('Tem certeza que deseja remover este vínculo entre as ordens?')) {
+      osStore.removeLink(linkId, order.technician || 'Operador PCM')
+      const updated = osStore.getOrderById(order.id)
+      if (updated && onUpdateOrder) {
+        onUpdateOrder(updated)
+      }
+      toast({
+        title: 'Vínculo removido',
+        description: 'A dependência entre as ordens foi desfeita com registro no histórico.',
+      })
+    }
+  }
+
+  // Ao submeter a criação de uma nova OS vinculada
+  const handleCreatedLinkedOrder = (newOrder: WorkOrder) => {
+    osStore.createOrder(newOrder, {
+      targetOrderId: order.id,
+      type: createdLinkRelation,
+      description: `OS gerada a partir do fluxo de ${order.code} (${order.equipment})`,
+      isAttentionPoint: createdLinkRelation === 'filha' || createdLinkRelation === 'pai',
+      attentionReason: `Dependência direta de continuidade operacional com ${order.code}.`,
+    })
+
+    const updated = osStore.getOrderById(order.id)
+    if (updated && onUpdateOrder) {
+      onUpdateOrder(updated)
+    }
+
+    setIsCreateLinkedOsModalOpen(false)
+    toast({
+      title: 'Nova OS vinculada criada!',
+      description: `${newOrder.code} gerada com vínculo (${createdLinkRelation.toUpperCase()}) com ${order.code}.`,
+    })
+  }
+
+  // Lista de outras OS disponíveis para vincular (exceto a atual)
+  const availableOrdersToLink = allOrders.filter(
+    (o) =>
+      o.id !== order.id &&
+      !osLinks.some((l) => l.sourceOrderId === o.id || l.targetOrderId === o.id),
+  )
+
   // Tab definitions
   const TABS = [
     { id: 'abertura', label: '1. Dados da Abertura', icon: FileText },
@@ -404,7 +567,12 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
       icon: Package,
     },
     { id: 'anexos', label: `5. Anexos (${order.attachments.length})`, icon: Paperclip },
-    { id: 'historico', label: `6. Histórico (${order.history.length})`, icon: History },
+    {
+      id: 'vinculos',
+      label: `6. Vínculos & Dependências (${osLinks.length})`,
+      icon: Link2,
+    },
+    { id: 'historico', label: `7. Histórico (${order.history.length})`, icon: History },
   ] as const
 
   return (
@@ -662,6 +830,85 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
                 </div>
               </div>
             </div>
+
+            {/* Resumo de Vínculos e Ponto de Atenção no Cabeçalho de Abertura */}
+            {osLinks.length > 0 && (
+              <div className="p-4 rounded-xl bg-muted/30 border border-border space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-condensed text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                    <Link2 size={14} className="text-[#E63946]" />
+                    Vínculos e Dependências Operacionais ({osLinks.length})
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('vinculos')}
+                    className="text-xs text-[#E63946] hover:underline font-condensed uppercase font-bold"
+                  >
+                    Gerenciar Vínculos & Dependências →
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                  {osLinks.map((link) => {
+                    const isSourceCurrent = link.sourceOrderId === order.id
+                    const otherOrderId = isSourceCurrent ? link.targetOrderId : link.sourceOrderId
+                    const otherOrderCode = isSourceCurrent
+                      ? link.targetOrderCode
+                      : link.sourceOrderCode
+                    const otherOrder = allOrders.find((o) => o.id === otherOrderId)
+
+                    const relationBadge =
+                      link.type === 'pai'
+                        ? 'OS Filha'
+                        : link.type === 'filha'
+                          ? 'OS Pai'
+                          : 'Relacionada'
+
+                    return (
+                      <div
+                        key={link.id}
+                        className={cn(
+                          'p-3 rounded-lg border text-xs flex flex-col justify-between gap-1.5 transition-colors',
+                          link.isAttentionPoint
+                            ? 'bg-[#FFB020]/10 border-[#FFB020]/40'
+                            : 'bg-background/80 border-border',
+                        )}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-condensed uppercase font-bold px-1.5 py-0.5 rounded bg-muted text-foreground border border-border/60">
+                            {relationBadge}
+                          </span>
+                          {link.isAttentionPoint && (
+                            <span className="text-[10px] text-[#FFB020] font-bold flex items-center gap-0.5 font-condensed uppercase animate-pulse">
+                              <AlertTriangle size={11} /> Ponto de Atenção
+                            </span>
+                          )}
+                        </div>
+
+                        <div>
+                          <Link
+                            to={`/chamados-os/${otherOrderId}`}
+                            className="font-mono font-bold text-sm text-[#E63946] hover:underline inline-flex items-center gap-1"
+                          >
+                            {otherOrderCode}
+                            <ExternalLink size={11} />
+                          </Link>
+                          <div className="text-[11px] text-muted-foreground truncate">
+                            {otherOrder?.equipment || 'Equipamento Vinculado'}
+                          </div>
+                        </div>
+
+                        {link.description && (
+                          <p className="text-[10px] text-muted-foreground line-clamp-2 italic">
+                            &ldquo;{link.description}&rdquo;
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Description and Symptoms */}
             <div className="space-y-3">
@@ -1618,7 +1865,511 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
           </div>
         )}
 
-        {/* TAB 6: HISTÓRICO / AUDITORIA */}
+        {/* TAB 6: VÍNCULOS & DEPENDÊNCIAS ENTRE ORDENS DE SERVIÇO */}
+        {activeTab === 'vinculos' && (
+          <div className="space-y-6 animate-in fade-in">
+            {/* Top actions & summary bar */}
+            <div className="p-4 rounded-xl bg-muted/20 border border-border/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-[#E63946]/15 text-[#E63946] border border-[#E63946]/30 flex items-center justify-center font-bold">
+                    <Link2 size={16} />
+                  </div>
+                  <div>
+                    <h3 className="font-condensed text-base font-bold uppercase tracking-wider text-foreground">
+                      Vínculos e Dependências Operacionais
+                    </h3>
+                    <p className="text-xs text-muted-foreground font-sans">
+                      Rastreie relações de <strong>OS Pai</strong>, <strong>OS Filha</strong>,{' '}
+                      <strong>OS Relacionada</strong> e <strong>Pontos de Atenção Críticos</strong>.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setIsLinkingModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-secondary hover:bg-muted text-secondary-foreground border border-border text-xs font-condensed font-bold uppercase tracking-wider transition-colors"
+                >
+                  <Link2 size={13} className="text-[#E63946]" />
+                  Vincular a uma OS Existente
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreatedLinkRelation('filha')
+                    setIsCreateLinkedOsModalOpen(true)
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider transition-all shadow-sm shadow-[#E63946]/20"
+                >
+                  <PlusCircle size={14} />
+                  Criar Nova OS Vinculada
+                </button>
+              </div>
+            </div>
+
+            {/* Banner de Pontos de Atenção Ativos */}
+            {attentionPoints.length > 0 && (
+              <div className="p-4 rounded-xl bg-[#FFB020]/10 border border-[#FFB020]/40 space-y-3">
+                <div className="flex items-center gap-2 text-[#FFB020] font-condensed font-bold uppercase text-xs tracking-wider">
+                  <AlertTriangle size={16} />
+                  <span>Pontos de Atenção Críticos Vinculados ({attentionPoints.length})</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {attentionPoints.map((att) => (
+                    <div
+                      key={att.id}
+                      className="p-3 rounded-lg bg-background/80 border border-[#FFB020]/30 text-xs space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono font-bold text-foreground flex items-center gap-1">
+                          <span className="px-1.5 py-0.5 rounded bg-[#FFB020]/20 text-[#FFB020] text-[10px]">
+                            {att.direction === 'depende_de'
+                              ? 'Esta OS Depende de'
+                              : 'Esta OS Impacta'}
+                          </span>
+                          <Link
+                            to={`/chamados-os/${att.targetOrderId}`}
+                            className="hover:underline text-[#E63946] ml-1"
+                          >
+                            {att.targetOrderCode}
+                          </Link>
+                        </span>
+                        {att.targetOrderStatus && <StatusBadge status={att.targetOrderStatus} />}
+                      </div>
+                      <p className="text-foreground/90 font-medium font-sans text-[11px] leading-relaxed">
+                        &ldquo;{att.reason}&rdquo;
+                      </p>
+                      <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-1 border-t border-border/50">
+                        <span>Equipamento: {att.targetEquipment || '—'}</span>
+                        <span>Registrado por {att.createdBy}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Lista Detalhada de Vínculos da OS */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="font-condensed text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <GitBranch size={14} className="text-[#E63946]" />
+                  Ordens de Serviço Conectadas ({osLinks.length})
+                </h4>
+                <span className="text-[11px] text-muted-foreground font-sans">
+                  Clique na ordem para abrir a ficha completa sem perder o contexto
+                </span>
+              </div>
+
+              {osLinks.length > 0 ? (
+                <div className="grid grid-cols-1 gap-3">
+                  {osLinks.map((link) => {
+                    const isSourceCurrent = link.sourceOrderId === order.id
+                    const otherOrderId = isSourceCurrent ? link.targetOrderId : link.sourceOrderId
+                    const otherOrderCode = isSourceCurrent
+                      ? link.targetOrderCode
+                      : link.sourceOrderCode
+                    const otherOrder = allOrders.find((o) => o.id === otherOrderId)
+
+                    const relationLabel =
+                      link.type === 'pai'
+                        ? 'OS Filha (Subordem Dependente)'
+                        : link.type === 'filha'
+                          ? 'OS Pai (Ordem Originadora)'
+                          : 'OS Relacionada (Complementar)'
+
+                    const badgeColor =
+                      link.type === 'pai'
+                        ? 'bg-[#4DA3FF]/15 text-[#4DA3FF] border-[#4DA3FF]/30'
+                        : link.type === 'filha'
+                          ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
+                          : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+
+                    return (
+                      <div
+                        key={link.id}
+                        className={cn(
+                          'p-4 rounded-xl border transition-all text-xs space-y-3',
+                          link.isAttentionPoint
+                            ? 'bg-[#FFB020]/5 border-[#FFB020]/40 shadow-xs'
+                            : 'bg-background/60 border-border hover:border-border/80',
+                        )}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border/60">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={cn(
+                                'text-[10px] font-condensed font-bold uppercase px-2 py-0.5 rounded border',
+                                badgeColor,
+                              )}
+                            >
+                              {relationLabel}
+                            </span>
+
+                            {link.isAttentionPoint && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-condensed font-bold uppercase px-2 py-0.5 rounded bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/30 animate-pulse">
+                                <AlertTriangle size={11} />
+                                Ponto de Atenção
+                              </span>
+                            )}
+
+                            <Link
+                              to={`/chamados-os/${otherOrderId}`}
+                              className="font-mono font-bold text-sm text-[#E63946] hover:underline inline-flex items-center gap-1"
+                            >
+                              {otherOrderCode}
+                              <ExternalLink size={12} />
+                            </Link>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {otherOrder && <StatusBadge status={otherOrder.status} />}
+                            {otherOrder && <PriorityBadge priority={otherOrder.priority} />}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                          <div className="md:col-span-8 space-y-1.5">
+                            <div className="text-foreground font-semibold text-xs font-sans">
+                              {otherOrder?.description || 'Descrição da Ordem de Serviço'}
+                            </div>
+
+                            <div className="flex items-center gap-3 text-[11px] text-muted-foreground flex-wrap">
+                              <span>
+                                Equipamento:{' '}
+                                <strong className="text-foreground">
+                                  {otherOrder?.equipmentCode} ({otherOrder?.equipment})
+                                </strong>
+                              </span>
+                              <span>•</span>
+                              <span>
+                                Setor:{' '}
+                                <strong className="text-foreground">{otherOrder?.sector}</strong>
+                              </span>
+                              <span>•</span>
+                              <span>
+                                Técnico:{' '}
+                                <strong className="text-foreground">
+                                  {otherOrder?.technician || 'Aguardando'}
+                                </strong>
+                              </span>
+                            </div>
+
+                            {link.description && (
+                              <div className="p-2 rounded bg-muted/40 border border-border/70 text-[11px] text-muted-foreground font-sans mt-1">
+                                <span className="font-condensed font-bold uppercase text-[10px] block text-foreground">
+                                  Justificativa do Vínculo:
+                                </span>
+                                {link.description}
+                              </div>
+                            )}
+
+                            {link.isAttentionPoint && link.attentionReason && (
+                              <div className="p-2 rounded bg-[#FFB020]/10 border border-[#FFB020]/30 text-[11px] text-foreground font-sans">
+                                <span className="font-condensed font-bold uppercase text-[10px] block text-[#FFB020]">
+                                  ⚠️ Detalhe do Ponto de Atenção:
+                                </span>
+                                {link.attentionReason}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Quick Actions for this Link */}
+                          <div className="md:col-span-4 flex md:flex-col justify-end items-end gap-2 shrink-0 border-t md:border-t-0 md:border-l border-border/50 pt-2 md:pt-0 md:pl-4">
+                            <Link
+                              to={`/chamados-os/${otherOrderId}`}
+                              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-secondary hover:bg-muted text-secondary-foreground text-xs font-condensed font-bold uppercase tracking-wider transition-colors"
+                            >
+                              <Eye size={13} />
+                              Ver Ficha da OS
+                            </Link>
+
+                            <button
+                              type="button"
+                              onClick={() => handleToggleAttentionPoint(link)}
+                              className={cn(
+                                'w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-condensed font-bold uppercase tracking-wider transition-colors border',
+                                link.isAttentionPoint
+                                  ? 'bg-[#FFB020]/20 text-[#FFB020] border-[#FFB020]/40 hover:bg-[#FFB020]/30'
+                                  : 'bg-muted text-muted-foreground border-border hover:text-foreground',
+                              )}
+                            >
+                              <AlertTriangle size={13} />
+                              {link.isAttentionPoint
+                                ? 'Remover Ponto de Atenção'
+                                : 'Marcar Ponto de Atenção'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveLink(link.id)}
+                              className="text-muted-foreground hover:text-[#FF5A67] text-[11px] inline-flex items-center gap-1 pt-1"
+                              title="Desfazer vínculo"
+                            >
+                              <Unlink size={12} />
+                              Desfazer Vínculo
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="text-[10px] text-muted-foreground/70 font-mono flex items-center justify-between pt-1 border-t border-border/40">
+                          <span>Vínculo criado em: {link.createdAt}</span>
+                          <span>Por: {link.createdBy}</span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="p-8 text-center border border-dashed border-border rounded-xl bg-muted/10 space-y-3">
+                  <div className="w-10 h-10 rounded-full bg-muted text-muted-foreground flex items-center justify-center mx-auto">
+                    <Link2 size={18} />
+                  </div>
+                  <div>
+                    <h5 className="font-condensed font-bold uppercase text-sm text-foreground">
+                      Nenhum Vínculo Registrado Nesta OS
+                    </h5>
+                    <p className="text-xs text-muted-foreground font-sans max-w-md mx-auto mt-1">
+                      Você pode conectar esta ordem de serviço a outras OSs já existentes ou gerar
+                      uma nova subordem (filha/relacionada) para rastreabilidade de dependências.
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsLinkingModalOpen(true)}
+                      className="px-3 py-1.5 rounded-lg bg-secondary hover:bg-muted text-secondary-foreground border border-border text-xs font-condensed font-bold uppercase tracking-wider"
+                    >
+                      Vincular OS Existente
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCreatedLinkRelation('filha')
+                        setIsCreateLinkedOsModalOpen(true)
+                      }}
+                      className="px-3.5 py-1.5 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider shadow-sm"
+                    >
+                      Criar OS Filha
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* MODAL: VINCULAR A UMA OS JÁ EXISTENTE */}
+            {isLinkingModalOpen && (
+              <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+                <div className="bg-card text-card-foreground border border-border rounded-xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                  <div className="flex items-center justify-between pb-3 border-b border-border">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-lg bg-[#E63946]/15 text-[#E63946] border border-[#E63946]/30 flex items-center justify-center font-bold">
+                        <Link2 size={18} />
+                      </div>
+                      <div>
+                        <h3 className="font-condensed text-base font-bold uppercase tracking-wider text-foreground">
+                          Criar Vínculo entre Ordens de Serviço
+                        </h3>
+                        <p className="text-xs text-muted-foreground font-sans">
+                          Conectar {order.code} a outro chamado de manutenção
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsLinkingModalOpen(false)}
+                      className="text-muted-foreground hover:text-foreground text-lg px-2"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleCreateLink} className="space-y-4 text-xs">
+                    {/* OS Atual */}
+                    <div className="p-3 rounded-lg bg-muted/40 border border-border/80 text-[11px] space-y-1">
+                      <span className="text-muted-foreground block font-condensed uppercase font-bold text-[10px]">
+                        Ordem de Serviço Atual (Referência)
+                      </span>
+                      <div className="font-mono font-bold text-foreground text-sm">
+                        {order.code} — {order.equipment} ({order.equipmentCode})
+                      </div>
+                      <p className="text-muted-foreground truncate">{order.description}</p>
+                    </div>
+
+                    {/* Seleção da OS Alvo */}
+                    <div>
+                      <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                        Selecione a Ordem de Serviço Alvo *
+                      </label>
+                      <select
+                        required
+                        value={linkTargetOrderId}
+                        onChange={(e) => setLinkTargetOrderId(e.target.value)}
+                        className="w-full h-9 px-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none"
+                      >
+                        <option value="">Selecione uma OS da lista...</option>
+                        {availableOrdersToLink.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.code} — {o.equipmentCode} ({o.status}) | {o.description.slice(0, 45)}
+                            ...
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Tipo de Relação */}
+                    <div>
+                      <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                        Tipo de Relação Funcional *
+                      </label>
+                      <div className="grid grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setLinkType('pai')}
+                          className={cn(
+                            'p-2.5 rounded-lg border text-left transition-all text-xs space-y-0.5',
+                            linkType === 'pai'
+                              ? 'bg-[#E63946]/10 border-[#E63946] text-[#E63946]'
+                              : 'bg-muted/40 border-border text-foreground hover:bg-muted/80',
+                          )}
+                        >
+                          <strong className="block font-condensed font-bold uppercase">
+                            Esta OS é Pai
+                          </strong>
+                          <span className="text-[10px] text-muted-foreground block">
+                            A outra OS é uma subordem/filha
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setLinkType('filha')}
+                          className={cn(
+                            'p-2.5 rounded-lg border text-left transition-all text-xs space-y-0.5',
+                            linkType === 'filha'
+                              ? 'bg-[#E63946]/10 border-[#E63946] text-[#E63946]'
+                              : 'bg-muted/40 border-border text-foreground hover:bg-muted/80',
+                          )}
+                        >
+                          <strong className="block font-condensed font-bold uppercase">
+                            Esta OS é Filha
+                          </strong>
+                          <span className="text-[10px] text-muted-foreground block">
+                            Depende da outra OS originadora
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setLinkType('relacionada')}
+                          className={cn(
+                            'p-2.5 rounded-lg border text-left transition-all text-xs space-y-0.5',
+                            linkType === 'relacionada'
+                              ? 'bg-[#E63946]/10 border-[#E63946] text-[#E63946]'
+                              : 'bg-muted/40 border-border text-foreground hover:bg-muted/80',
+                          )}
+                        >
+                          <strong className="block font-condensed font-bold uppercase">
+                            Relacionada
+                          </strong>
+                          <span className="text-[10px] text-muted-foreground block">
+                            Serviço complementar ou simultâneo
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Justificativa / Descrição do Vínculo */}
+                    <div>
+                      <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                        Motivo / Descrição do Vínculo
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={linkDescription}
+                        onChange={(e) => setLinkDescription(e.target.value)}
+                        placeholder="Ex: Auditoria especializada requerida após reparo de válvula primária..."
+                        className="w-full p-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none font-sans"
+                      />
+                    </div>
+
+                    {/* Toggle: Marcar como Ponto de Atenção */}
+                    <div className="p-3 rounded-lg bg-[#FFB020]/10 border border-[#FFB020]/30 space-y-2">
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={linkIsAttentionPoint}
+                          onChange={(e) => setLinkIsAttentionPoint(e.target.checked)}
+                          className="w-4 h-4 rounded border-border text-[#E63946] focus:ring-[#E63946]"
+                        />
+                        <span className="font-condensed font-bold uppercase text-xs text-[#FFB020] flex items-center gap-1">
+                          <AlertTriangle size={13} />
+                          Marcar esta relação como &ldquo;Ponto de Atenção&rdquo;
+                        </span>
+                      </label>
+                      <p className="text-[11px] text-muted-foreground font-sans pl-6">
+                        Evidencia visualmente que uma ordem depende criticamente da outra no Kanban,
+                        lista e calendário operacional.
+                      </p>
+
+                      {linkIsAttentionPoint && (
+                        <div className="pt-2 pl-6 animate-in fade-in">
+                          <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-[#FFB020] mb-1">
+                            Motivo / Condição do Ponto de Atenção *
+                          </label>
+                          <input
+                            type="text"
+                            required={linkIsAttentionPoint}
+                            value={linkAttentionReason}
+                            onChange={(e) => setLinkAttentionReason(e.target.value)}
+                            placeholder="Ex: Não iniciar antes do término do bloqueio LOTO da OS principal."
+                            className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#FFB020] focus:outline-none"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                      <button
+                        type="button"
+                        onClick={() => setIsLinkingModalOpen(false)}
+                        className="px-3 py-2 rounded-lg bg-secondary hover:bg-muted text-secondary-foreground text-xs font-condensed font-bold uppercase tracking-wider"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider shadow-sm"
+                      >
+                        <Check size={14} />
+                        Confirmar Vínculo
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {/* MODAL: CRIAR NOVA OS DIRETAMENTE VINCULADA */}
+            {isCreateLinkedOsModalOpen && (
+              <OsFormModal
+                isOpen={isCreateLinkedOsModalOpen}
+                onClose={() => setIsCreateLinkedOsModalOpen(false)}
+                onSubmit={handleCreatedLinkedOrder}
+                initialEquipmentCode={order.equipmentCode}
+                initialParentOrderId={order.id}
+                initialParentOrderCode={order.code}
+                initialLinkType={createdLinkRelation}
+              />
+            )}
+          </div>
+        )}
+
+        {/* TAB 7: HISTÓRICO / AUDITORIA */}
         {activeTab === 'historico' && (
           <div className="space-y-4 animate-in fade-in">
             <div>

@@ -15,11 +15,12 @@ import {
 } from 'lucide-react'
 import {
   WorkOrder,
-  OSPriority,
   OSType,
+  OSPriority,
   OSOrigin,
-  MOCK_CONTRACTORS,
+  OSLinkType,
   MOCK_EQUIPMENT_LIST,
+  MOCK_CONTRACTORS,
   MOCK_SECTORS_MASTER,
   MOCK_LOCATIONS_MASTER,
   MOCK_REQUESTERS_MASTER,
@@ -27,7 +28,15 @@ import {
 } from '@/data/mockData'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
-import { ShieldCheck, Activity, CalendarDays, UserCheck as UserCheckIcon } from 'lucide-react'
+import {
+  ShieldCheck,
+  Activity,
+  CalendarDays,
+  UserCheck as UserCheckIcon,
+  Link2,
+  AlertTriangle,
+  GitBranch,
+} from 'lucide-react'
 
 interface OsFormModalProps {
   isOpen: boolean
@@ -36,8 +45,10 @@ interface OsFormModalProps {
   initialStatus?: string
   initialType?: OSType
   initialEquipmentCode?: string
+  initialParentOrderId?: string
+  initialParentOrderCode?: string
+  initialLinkType?: OSLinkType
 }
-
 export const OsFormModal: React.FC<OsFormModalProps> = ({
   isOpen,
   onClose,
@@ -45,6 +56,9 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
   initialStatus = 'Aberta',
   initialType,
   initialEquipmentCode,
+  initialParentOrderId,
+  initialParentOrderCode,
+  initialLinkType = 'filha',
 }) => {
   const { toast } = useToast()
 
@@ -54,6 +68,13 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
   const [location, setLocation] = useState('Galpão 02 - Linha 1')
   const [equipmentName, setEquipmentName] = useState('Prensa Hidráulica 300T')
   const [equipmentCode, setEquipmentCode] = useState(initialEquipmentCode || 'PRE-003')
+
+  // Controle de vínculo de OS originadora
+  const [isLinked, setIsLinked] = useState<boolean>(Boolean(initialParentOrderId))
+  const [parentCode, setParentCode] = useState<string>(initialParentOrderCode || '')
+  const [relationType, setRelationType] = useState<OSLinkType>(initialLinkType)
+  const [isAttentionPoint, setIsAttentionPoint] = useState<boolean>(Boolean(initialParentOrderId))
+  const [attentionReason, setAttentionReason] = useState<string>('')
 
   // Auto-sync equipment if initialEquipmentCode is provided
   React.useEffect(() => {
@@ -191,6 +212,11 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
       else calculatedOrigin = 'manual'
     }
 
+    const linkRelationText =
+      isLinked && parentCode
+        ? ` [Vínculo com ${parentCode} como ${relationType.toUpperCase()}${isAttentionPoint ? ' - PONTO DE ATENÇÃO' : ''}]`
+        : ''
+
     const newWorkOrder: WorkOrder = {
       id: `os-${randomNum}`,
       code: newCode,
@@ -232,6 +258,9 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
       isCritical: priority === 'Crítica',
       photoUrl: photoPreview || undefined,
       totalTimeMinutes: 0,
+      isAttentionPoint: isLinked ? isAttentionPoint : false,
+      parentOrderId: isLinked && relationType === 'filha' ? initialParentOrderId : undefined,
+      parentOrderCode: isLinked && relationType === 'filha' ? parentCode : undefined,
       thirdPartyDetails: isThirdParty
         ? {
             company: finalCompany,
@@ -283,12 +312,12 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
           timestamp: openedAtStr,
           author: 'Operador Dicorpo',
           authorRole: 'Operação / PCM',
-          action: `Abertura de OS (${type})`,
+          action: `Abertura de OS (${type})${linkRelationText}`,
           details: isThirdParty
-            ? `Chamado de Serviço de Terceiros registrado com a empresa ${finalCompany} (Técnico: ${externalTechnician}). Motivo: ${visitReason}.`
+            ? `Chamado de Serviço de Terceiros registrado com a empresa ${finalCompany} (Técnico: ${externalTechnician}). Motivo: ${visitReason}.${linkRelationText}`
             : isPreventiva || isPreditiva
-              ? `OS do tipo ${type} aberta no fluxo principal. Origem: ${originType === 'ativo_recorrente' ? 'Programação no Ativo' : 'Criação Manual'}. Periodicidade: ${frequency}.`
-              : `Chamado registrado com prioridade ${priority} via formulário unificado de OS.`,
+              ? `OS do tipo ${type} aberta no fluxo principal. Origem: ${originType === 'ativo_recorrente' ? 'Programação no Ativo' : 'Criação Manual'}. Periodicidade: ${frequency}.${linkRelationText}`
+              : `Chamado registrado com prioridade ${priority} via formulário de OS.${linkRelationText}`,
           nextStatus: 'Aberta',
         },
       ],
@@ -346,6 +375,55 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+          {/* Bloco de Vínculo com OS Existente (se aplicável ou selecionável) */}
+          {isLinked && (
+            <div className="p-3.5 rounded-lg bg-[#E63946]/10 border border-[#E63946]/30 space-y-3 animate-in fade-in">
+              <div className="flex items-center justify-between pb-2 border-b border-[#E63946]/20">
+                <div className="flex items-center gap-2">
+                  <Link2 size={16} className="text-[#E63946]" />
+                  <h3 className="font-condensed text-xs font-bold uppercase tracking-wider text-foreground">
+                    Vínculo Operacional com OS de Origem
+                  </h3>
+                </div>
+                <span className="text-[10px] font-condensed font-bold uppercase px-2 py-0.5 rounded bg-[#E63946]/20 text-[#E63946]">
+                  {parentCode ? `Vinculada a ${parentCode}` : 'Vínculo Ativo'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Tipo de Relação com {parentCode || 'a OS Origem'} *
+                  </label>
+                  <select
+                    value={relationType}
+                    onChange={(e) => setRelationType(e.target.value as OSLinkType)}
+                    className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none"
+                  >
+                    <option value="filha">Esta OS é Filha (Subordem Dependente)</option>
+                    <option value="pai">Esta OS é Pai (Origem da Outra)</option>
+                    <option value="relacionada">OS Relacionada (Trabalho Complementar)</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center">
+                  <label className="flex items-center gap-2 cursor-pointer select-none mt-4 sm:mt-0 p-2 rounded-md bg-background/70 border border-border w-full">
+                    <input
+                      type="checkbox"
+                      checked={isAttentionPoint}
+                      onChange={(e) => setIsAttentionPoint(e.target.checked)}
+                      className="w-4 h-4 rounded border-border text-[#E63946] focus:ring-[#E63946]"
+                    />
+                    <span className="font-condensed font-bold uppercase text-[11px] text-[#FFB020] flex items-center gap-1">
+                      <AlertTriangle size={13} />
+                      Marcar como Ponto de Atenção
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Row 1: Tipo & Prioridade */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>

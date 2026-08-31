@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Activity,
   Cpu,
+  Link2,
 } from 'lucide-react'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -118,6 +119,10 @@ export const OsTable: React.FC<OsTableProps> = ({
               const isFromAsset =
                 order.origin === 'ativo_recorrente' ||
                 Boolean(order.programmedDetails?.generatedAutomatically)
+              const hasLinks = Boolean(order.links && order.links.length > 0)
+              const isAttention = Boolean(order.isAttentionPoint)
+              const isChild = Boolean(order.parentOrderId || order.parentOrderCode)
+              const isParent = Boolean(order.childOrderIds && order.childOrderIds.length > 0)
 
               return (
                 <tr
@@ -166,6 +171,42 @@ export const OsTable: React.FC<OsTableProps> = ({
                         >
                           <Cpu size={9} />
                           Ativo
+                        </span>
+                      )}
+                      {isParent && (
+                        <span
+                          title="OS Pai: Origem de subordens dependentes"
+                          className="px-1.5 py-0.2 rounded bg-[#4DA3FF]/15 text-[#4DA3FF] border border-[#4DA3FF]/30 text-[9px] font-condensed font-bold uppercase flex items-center gap-0.5"
+                        >
+                          <Link2 size={9} />
+                          Pai
+                        </span>
+                      )}
+                      {isChild && (
+                        <span
+                          title={`OS Filha vinculada a ${order.parentOrderCode || 'OS Pai'}`}
+                          className="px-1.5 py-0.2 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[9px] font-condensed font-bold uppercase flex items-center gap-0.5"
+                        >
+                          <Link2 size={9} />
+                          Filha
+                        </span>
+                      )}
+                      {hasLinks && !isParent && !isChild && (
+                        <span
+                          title="Possui vínculos e dependências associadas"
+                          className="px-1.5 py-0.2 rounded bg-muted text-[#E63946] border border-border text-[9px] font-condensed font-bold uppercase flex items-center gap-0.5"
+                        >
+                          <Link2 size={9} />
+                          {order.links?.length}
+                        </span>
+                      )}
+                      {isAttention && (
+                        <span
+                          title="Ponto de Atenção Crítico registrado"
+                          className="px-1.5 py-0.2 rounded bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/40 text-[9px] font-condensed font-bold uppercase flex items-center gap-0.5 animate-pulse"
+                        >
+                          <AlertTriangle size={9} />
+                          Atenção
                         </span>
                       )}
                     </div>

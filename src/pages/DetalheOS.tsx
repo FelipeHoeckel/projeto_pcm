@@ -30,7 +30,8 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { OsDetailTabs } from '@/components/os/OsDetailTabs'
 import { OsTimer } from '@/components/os/OsTimer'
-import { MOCK_WORK_ORDERS, WorkOrder, OSStatus } from '@/data/mockData'
+import { WorkOrder, OSStatus } from '@/data/mockData'
+import { osStore } from '@/data/osStore'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -45,12 +46,16 @@ export default function DetalheOS() {
 
   useEffect(() => {
     if (!id) return
-    const found = MOCK_WORK_ORDERS.find(
-      (o) => o.id === id || o.code.toLowerCase() === id.toLowerCase(),
-    )
+    const found = osStore.getOrderById(id)
     if (found) {
       setOrder(found)
     }
+
+    const unsubscribe = osStore.subscribe(() => {
+      const updated = osStore.getOrderById(id)
+      if (updated) setOrder(updated)
+    })
+    return unsubscribe
   }, [id])
 
   if (!order) {
@@ -102,40 +107,20 @@ export default function DetalheOS() {
   const handleStatusChange = (newStatus: OSStatus) => {
     setIsChangingStatus(true)
     setTimeout(() => {
-      const updatedOrder: WorkOrder = {
-        ...order,
-        status: newStatus,
-        isOverdue: newStatus === 'Concluída' ? false : order.isOverdue,
-        history: [
-          {
-            id: `hist-${Date.now()}`,
-            timestamp: new Date().toLocaleString('pt-BR', {
-              day: '2-digit',
-              month: '2-digit',
-              year: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
-            author: 'Você (Operador PCM)',
-            authorRole: 'PCM Dicorpo',
-            action: `Mudança de Status para ${newStatus}`,
-            details: `Status alterado manualmente na página de detalhes da OS.`,
-            previousStatus: order.status,
-            nextStatus: newStatus,
-          },
-          ...order.history,
-        ],
+      const updated = osStore.changeStatus(order.id, newStatus, 'Você (Operador PCM)')
+      if (updated) {
+        setOrder(updated)
       }
-      setOrder(updatedOrder)
       setIsChangingStatus(false)
       toast({
         title: 'Status atualizado com sucesso!',
         description: `A OS ${order.code} agora está com o status "${newStatus}".`,
       })
-    }, 400)
+    }, 300)
   }
 
   const handleUpdateOrder = (updated: WorkOrder) => {
+    osStore.updateOrder(updated)
     setOrder(updated)
   }
 
