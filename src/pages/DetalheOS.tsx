@@ -16,6 +16,7 @@ import {
   FileCheck,
   Building2,
   CalendarDays,
+  Calendar as CalendarIcon,
   ShieldCheck,
   Activity,
   Cpu,
@@ -189,7 +190,14 @@ export default function DetalheOS() {
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            to="/calendario"
+            className="px-3 py-2 rounded-lg bg-[#E63946]/10 hover:bg-[#E63946]/20 text-[#FF5A67] border border-[#E63946]/30 text-xs font-condensed font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors"
+          >
+            <CalendarIcon size={14} />
+            Ver no Calendário Operacional
+          </Link>
           <button
             onClick={() => window.print()}
             className="px-3 py-2 rounded-lg bg-secondary hover:bg-muted text-secondary-foreground border border-border text-xs font-condensed font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors"

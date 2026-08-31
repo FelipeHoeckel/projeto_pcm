@@ -11,6 +11,8 @@ export interface CalendarFiltersState {
   responsible: string
   onlyThirdParty: boolean
   onlyCritical: boolean
+  onlyOS: boolean
+  onlyUnavailability: boolean
 }
 
 interface CalendarFiltersProps {
@@ -77,11 +79,14 @@ export const CalendarFilters: React.FC<CalendarFiltersProps> = ({
             onChange={(e) => onChange({ ...filters, type: e.target.value as any })}
             className="h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs font-sans focus:outline-none focus:ring-1 focus:ring-[#E63946]"
           >
-            <option value="all">Todos os Tipos</option>
-            <option value="Preventiva">Preventivas</option>
-            <option value="OS Agendada">OS Agendadas</option>
-            <option value="Visita de Terceiro">Visitas de Terceiro</option>
-            <option value="Preditiva">Preditivas</option>
+            <option value="all">Todos os Tipos de Evento</option>
+            <option value="OS Agendada">🔧 Ordens de Serviço (OS)</option>
+            <option value="Preventiva">🛡️ Preventivas</option>
+            <option value="Preditiva">📊 Preditivas</option>
+            <option value="Visita de Terceiro">🏢 Visitas de Terceiro</option>
+            <option value="Bloqueio de Indisponibilidade">
+              ⛔ Bloqueios de Agenda (Indisponibilidade)
+            </option>
           </select>
 
           {/* Sector Filter */}
@@ -210,12 +215,34 @@ export const CalendarFilters: React.FC<CalendarFiltersProps> = ({
             <Activity size={12} />
             Preditivas
           </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onChange({
+                ...filters,
+                type:
+                  filters.type === 'Bloqueio de Indisponibilidade'
+                    ? 'all'
+                    : 'Bloqueio de Indisponibilidade',
+              })
+            }
+            className={cn(
+              'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-condensed font-bold uppercase transition-all',
+              filters.type === 'Bloqueio de Indisponibilidade'
+                ? 'bg-purple-500 text-white shadow-xs'
+                : 'bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25',
+            )}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />
+            Bloqueios de Agenda
+          </button>
         </div>
 
         {/* Counter and Reset */}
         <div className="flex items-center gap-2 text-muted-foreground font-sans text-[11px]">
           <span>
-            Exibindo <strong>{filteredCount}</strong> de {totalEventsCount} intervenções
+            Exibindo <strong>{filteredCount}</strong> de {totalEventsCount} eventos operacionais
           </span>
 
           {isFiltered && (

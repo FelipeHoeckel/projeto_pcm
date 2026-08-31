@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -17,6 +18,10 @@ import {
   Filter,
   Clock,
   RotateCcw,
+  CalendarOff,
+  AlertTriangle,
+  Layers,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { PageHeader } from '@/components/common/PageHeader'
 import {
@@ -24,6 +29,7 @@ import {
   CalendarEventType,
   CalendarEventStatus,
   MOCK_OPERATIONAL_EVENTS,
+  MOCK_WORK_ORDERS,
 } from '@/data/mockData'
 import { CalendarDayView } from '@/components/calendar/CalendarDayView'
 import { CalendarWeekView } from '@/components/calendar/CalendarWeekView'
@@ -77,6 +83,8 @@ const MONTH_NAMES_PT = [
 
 export default function Calendario() {
   const { toast } = useToast()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
   // Base Reference Date: Set to 2024-09-04 (canonical mock timeline day)
   const [currentDateStr, setCurrentDateStr] = useState<string>('2024-09-04')
@@ -91,6 +99,12 @@ export default function Calendario() {
   // Create Event Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [modalInitialDate, setModalInitialDate] = useState<string>('2024-09-04')
+  const [modalInitialMode, setModalInitialMode] = useState<
+    'os_ou_intervencao' | 'bloqueio_indisponibilidade'
+  >('os_ou_intervencao')
+
+  // Unscheduled OS Planning Drawer State (OSs a planejar na agenda)
+  const [showUnscheduledOsDrawer, setShowUnscheduledOsDrawer] = useState(false)
 
   // Filter state
   const [filters, setFilters] = useState<CalendarFiltersState>({
@@ -101,6 +115,8 @@ export default function Calendario() {
     responsible: 'all',
     onlyThirdParty: false,
     onlyCritical: false,
+    onlyOS: false,
+    onlyUnavailability: false,
   })
 
   // Navigation handlers (prev / next / today)
@@ -364,32 +380,181 @@ export default function Calendario() {
     }
   }, [currentDateStr, viewMode, currentWeekDays])
 
-  const openCreateModalForDate = (date: string, time?: string) => {
+  const openCreateModalForDate = (
+    date: string,
+    time?: string,
+    mode: 'os_ou_intervencao' | 'bloqueio_indisponibilidade' = 'os_ou_intervencao',
+  ) => {
     setModalInitialDate(date)
+    setModalInitialMode(mode)
     setIsModalOpen(true)
   }
+
+  // Quick action to plan a specific work order directly into calendar
+  const handleScheduleWorkOrderDirectly = (woId: string) => {
+    const wo = MOCK_WORK_ORDERS.find((w) => w.id === woId)
+    if (!wo) return
+
+    const newEv: CalendarEvent = {
+      id: `ev-sched-${wo.id}-${Date.now()}`,
+      title: `${wo.code}: ${wo.description.slice(0, 50)}`,
+      type:
+        wo.type === 'Preventiva'
+          ? 'Preventiva'
+          : wo.type === 'Preditiva'
+            ? 'Preditiva'
+            : wo.type === 'Serviço de Terceiros'
+              ? 'Visita de Terceiro'
+              : 'OS Agendada',
+      status: 'Programado',
+      date: currentDateStr,
+      startTime: '08:00',
+      endTime: '11:00',
+      duration: '3h',
+      equipment: wo.equipment,
+      equipmentCode: wo.equipmentCode,
+      sector: wo.sector,
+      location: wo.location,
+      responsible: wo.technician || 'Técnico PCM',
+      responsibleType: wo.type === 'Serviço de Terceiros' ? 'terceiro' : 'interno',
+      company: wo.thirdPartyDetails?.company,
+      workOrderId: wo.id,
+      workOrderCode: wo.code,
+      workOrderStatus: wo.status,
+      priority: wo.priority,
+      description: wo.description,
+      tags: [wo.code, wo.type, wo.priority],
+    }
+
+    setEvents((prev) => [newEv, ...prev])
+    setSelectedEvent(newEv)
+    setShowUnscheduledOsDrawer(false)
+    toast({
+      title: 'OS Planejada na Agenda!',
+      description: `${wo.code} agendada com sucesso para ${currentDateStr} às 08:00.`,
+    })
+  }
+
+  // Calculate stats for banner
+  const operationalStats = useMemo(() => {
+    const total = events.length
+    const osCount = events.filter((e) => e.workOrderId || e.type === 'OS Agendada').length
+    const blocksCount = events.filter((e) => e.isUnavailabilityBlock).length
+    const prevCount = events.filter((e) => e.type === 'Preventiva' || e.type === 'Preditiva').length
+    return { total, osCount, blocksCount, prevCount }
+  }, [events])
 
   return (
     <div className="space-y-6">
       {/* 1. Page Header with Main Actions */}
       <PageHeader
         title="Calendário Operacional"
-        subtitle="Agenda e planejamento visual de manutenções, preventivas e visitas técnicas"
+        subtitle="Centro de planejamento de Ordens de Serviço, manutenções e bloqueios de indisponibilidade"
         badgeText="Semana 36 / 2024"
         shift="Turno A — 06h às 14h"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Quick OS backlog drawer toggle */}
             <button
               type="button"
-              onClick={() => openCreateModalForDate(currentDateStr)}
+              onClick={() => setShowUnscheduledOsDrawer(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold font-condensed uppercase tracking-wider transition-all min-h-[36px]"
+            >
+              <Layers size={14} className="text-[#E63946]" />
+              <span>Backlog de OS ({MOCK_WORK_ORDERS.length})</span>
+            </button>
+
+            {/* Block Unavailability Button */}
+            <button
+              type="button"
+              onClick={() =>
+                openCreateModalForDate(currentDateStr, undefined, 'bloqueio_indisponibilidade')
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 text-xs font-semibold font-condensed uppercase tracking-wider transition-all min-h-[36px]"
+            >
+              <CalendarOff size={14} className="text-purple-400" />
+              <span>+ Bloqueio de Agenda</span>
+            </button>
+
+            {/* Plan / Schedule OS Button */}
+            <button
+              type="button"
+              onClick={() => openCreateModalForDate(currentDateStr, undefined, 'os_ou_intervencao')}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-semibold font-condensed uppercase tracking-wider transition-all duration-150 active:scale-95 shadow-sm shadow-[#E63946]/30 min-h-[36px] touch-manipulation"
             >
               <Plus size={15} />
-              Agendar Intervenção
+              <span>Planejar / Agendar OS</span>
             </button>
           </div>
         }
       />
+
+      {/* Operational KPI ribbon */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="p-3 rounded-xl bg-card border border-border flex items-center justify-between">
+          <div>
+            <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground block">
+              Total Planejado
+            </span>
+            <span className="text-lg font-mono font-bold text-foreground">
+              {operationalStats.total}{' '}
+              <span className="text-xs font-sans text-muted-foreground font-normal">eventos</span>
+            </span>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center text-muted-foreground">
+            <CalendarIcon size={16} />
+          </div>
+        </div>
+
+        <div className="p-3 rounded-xl bg-card border border-[#E63946]/30 flex items-center justify-between">
+          <div>
+            <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-[#FF5A67] block">
+              Ordens de Serviço
+            </span>
+            <span className="text-lg font-mono font-bold text-[#FF5A67]">
+              {operationalStats.osCount}{' '}
+              <span className="text-xs font-sans text-muted-foreground font-normal">
+                no calendário
+              </span>
+            </span>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-[#E63946]/15 flex items-center justify-center text-[#FF5A67]">
+            <Wrench size={16} />
+          </div>
+        </div>
+
+        <div className="p-3 rounded-xl bg-card border border-[#3DD68C]/30 flex items-center justify-between">
+          <div>
+            <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-[#3DD68C] block">
+              Preventivas & Preditivas
+            </span>
+            <span className="text-lg font-mono font-bold text-[#3DD68C]">
+              {operationalStats.prevCount}{' '}
+              <span className="text-xs font-sans text-muted-foreground font-normal">rotinas</span>
+            </span>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-[#3DD68C]/15 flex items-center justify-center text-[#3DD68C]">
+            <ShieldCheck size={16} />
+          </div>
+        </div>
+
+        <div className="p-3 rounded-xl bg-card border border-purple-500/30 flex items-center justify-between">
+          <div>
+            <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-purple-300 block">
+              Bloqueios de Agenda
+            </span>
+            <span className="text-lg font-mono font-bold text-purple-300">
+              {operationalStats.blocksCount}{' '}
+              <span className="text-xs font-sans text-muted-foreground font-normal">
+                indisponibilidades
+              </span>
+            </span>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-purple-500/15 flex items-center justify-center text-purple-300">
+            <CalendarOff size={16} />
+          </div>
+        </div>
+      </div>
 
       {/* 2. Top Control Bar (View Switcher + Date Navigation) */}
       <div className="bg-card text-card-foreground border border-border rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
@@ -506,6 +671,8 @@ export default function Calendario() {
             responsible: 'all',
             onlyThirdParty: false,
             onlyCritical: false,
+            onlyOS: false,
+            onlyUnavailability: false,
           })
         }
         sectors={uniqueSectors}
@@ -589,7 +756,124 @@ export default function Calendario() {
         onClose={() => setIsModalOpen(false)}
         onSave={handleCreateEvent}
         initialDate={modalInitialDate}
+        initialMode={modalInitialMode}
+        existingWorkOrders={MOCK_WORK_ORDERS}
       />
+
+      {/* 8. Backlog of OS Planning Drawer (Allows scheduling any OS into the calendar) */}
+      {showUnscheduledOsDrawer && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
+          <div className="w-full max-w-md bg-card border-l border-border h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
+            {/* Header */}
+            <div className="p-4 border-b border-border flex items-center justify-between bg-muted/20">
+              <div className="flex items-center gap-2">
+                <Layers size={18} className="text-[#E63946]" />
+                <div>
+                  <h3 className="font-condensed font-bold uppercase tracking-wider text-foreground text-sm">
+                    Backlog de Ordens de Serviço
+                  </h3>
+                  <span className="text-[11px] text-muted-foreground font-sans">
+                    Selecione uma OS para planejar diretamente na data selecionada ({currentDateStr}
+                    )
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowUnscheduledOsDrawer(false)}
+                className="w-8 h-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors text-sm"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Content List */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin">
+              <p className="text-xs text-muted-foreground">
+                Toda OS pode ser adicionada ao calendário operacional para guiar a execução das
+                equipes de campo:
+              </p>
+
+              {MOCK_WORK_ORDERS.map((wo) => {
+                const isAlreadyScheduled = events.some((e) => e.workOrderId === wo.id)
+
+                return (
+                  <div
+                    key={wo.id}
+                    className={cn(
+                      'p-3 rounded-xl border transition-all text-xs space-y-2',
+                      isAlreadyScheduled
+                        ? 'border-border bg-background/50 opacity-90'
+                        : 'border-[#E63946]/30 bg-card hover:border-[#E63946] hover:bg-[#E63946]/5',
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-bold text-[#FF5A67]">{wo.code}</span>
+                      <span
+                        className={cn(
+                          'px-1.5 py-0.2 rounded text-[10px] font-condensed font-bold uppercase',
+                          wo.priority === 'Crítica'
+                            ? 'bg-[#E63946]/20 text-[#FF5A67]'
+                            : wo.priority === 'Alta'
+                              ? 'bg-[#FFB020]/20 text-[#FFB020]'
+                              : 'bg-muted text-muted-foreground',
+                        )}
+                      >
+                        {wo.priority}
+                      </span>
+                    </div>
+
+                    <div className="font-sans font-semibold text-foreground line-clamp-2">
+                      {wo.description}
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground font-sans pt-1 border-t border-border/50">
+                      <span>
+                        {wo.equipment} ({wo.sector})
+                      </span>
+                      <span className="font-condensed uppercase font-semibold text-foreground">
+                        {wo.status}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowUnscheduledOsDrawer(false)
+                          navigate(`/chamados-os/${wo.id}`)
+                        }}
+                        className="px-2 py-1 rounded text-[11px] font-condensed uppercase font-bold text-muted-foreground hover:text-foreground"
+                      >
+                        Ver Detalhe
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleScheduleWorkOrderDirectly(wo.id)}
+                        className="px-2.5 py-1 rounded bg-[#E63946] hover:bg-[#F15460] text-white text-[11px] font-condensed uppercase font-bold transition-all shadow-xs"
+                      >
+                        {isAlreadyScheduled ? 'Replanejar na Agenda' : '+ Planejar na Agenda'}
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Drawer Footer */}
+            <div className="p-3 border-t border-border bg-muted/20 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowUnscheduledOsDrawer(false)}
+                className="px-4 py-2 rounded-lg border border-border bg-card text-foreground text-xs font-condensed font-bold uppercase"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

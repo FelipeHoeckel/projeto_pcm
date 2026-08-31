@@ -147,10 +147,10 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
                       className="text-muted-foreground group-hover:text-[#E63946] mb-1"
                     />
                     <span className="text-[11px] font-condensed uppercase font-semibold">
-                      Sem intervenção
+                      Sem eventos
                     </span>
                     <span className="text-[10px] font-sans text-muted-foreground/70">
-                      Clique para agendar
+                      Agendar OS / Bloqueio
                     </span>
                   </div>
                 )}

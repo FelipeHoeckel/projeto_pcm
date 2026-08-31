@@ -135,10 +135,44 @@ export const CalendarEventDetailDrawer: React.FC<CalendarEventDetailDrawerProps>
 
         {/* Scrollable Content Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-6 scrollbar-thin">
+          {/* Unavailability Notice Banner (if non-OS block) */}
+          {event.isUnavailabilityBlock && (
+            <div className="p-4 rounded-xl bg-purple-950/30 border border-purple-500/40 text-purple-200 space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded bg-purple-500/30 text-purple-200 text-[10px] font-condensed font-bold uppercase">
+                  ⛔ Bloqueio de Agenda (Não é OS)
+                </span>
+                {event.unavailabilityCategory && (
+                  <span className="text-xs font-mono text-purple-300">
+                    {event.unavailabilityCategory}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-purple-200/90 leading-relaxed font-sans">
+                Este evento reserva a agenda do setor/responsável para impedir conflitos
+                operacionais. Não gera ordem de serviço e não altera o índice de disponibilidade dos
+                ativos.
+              </p>
+              {event.unavailabilityReason && (
+                <div className="pt-2 border-t border-purple-500/20">
+                  <span className="text-[10px] font-condensed uppercase font-bold text-purple-400 block mb-1">
+                    Motivo Informado Livremente:
+                  </span>
+                  <div className="text-sm font-sans font-medium text-white bg-purple-900/30 p-2.5 rounded border border-purple-500/30">
+                    &ldquo;{event.unavailabilityReason}&rdquo;
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Quick Schedule info Box */}
           <div className="p-4 rounded-xl bg-background/80 border border-border space-y-3">
             <div className="flex items-center gap-2 text-xs text-muted-foreground font-condensed uppercase tracking-wider font-bold">
-              <Calendar size={14} className="text-[#E63946]" />
+              <Calendar
+                size={14}
+                className={event.isUnavailabilityBlock ? 'text-purple-400' : 'text-[#E63946]'}
+              />
               <span>DATA & HORÁRIO PROGRAMADO</span>
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -147,7 +181,10 @@ export const CalendarEventDetailDrawer: React.FC<CalendarEventDetailDrawerProps>
                   {formatDateFull(event.date)}
                 </div>
                 <div className="font-mono text-sm text-muted-foreground flex items-center gap-2 mt-0.5">
-                  <Clock size={13} className="text-[#E63946]" />
+                  <Clock
+                    size={13}
+                    className={event.isUnavailabilityBlock ? 'text-purple-400' : 'text-[#E63946]'}
+                  />
                   <span className="font-bold text-foreground">
                     {event.startTime} às {event.endTime}
                   </span>
@@ -187,7 +224,9 @@ export const CalendarEventDetailDrawer: React.FC<CalendarEventDetailDrawerProps>
             <div className="space-y-1.5">
               <label className="text-[11px] font-condensed font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <FileText size={13} />
-                Descrição / Escopo do Trabalho
+                {event.isUnavailabilityBlock
+                  ? 'Observações e Impacto'
+                  : 'Descrição / Escopo do Trabalho'}
               </label>
               <div className="p-3.5 rounded-lg bg-background/50 border border-border text-xs sm:text-sm text-foreground/90 font-sans leading-relaxed">
                 {event.description}
@@ -197,27 +236,34 @@ export const CalendarEventDetailDrawer: React.FC<CalendarEventDetailDrawerProps>
 
           {/* Asset and Sector Details */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="p-3.5 rounded-lg border border-border bg-background/40 space-y-1">
-              <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                <Wrench size={12} className="text-[#E63946]" />
-                EQUIPAMENTO / MÁQUINA
-              </span>
-              <div className="font-sans font-bold text-sm text-foreground">
-                {event.equipment || 'Não especificado'}
-              </div>
-              {event.equipmentCode && (
-                <div className="font-mono text-xs text-[#E63946] font-semibold">
-                  TAG: {event.equipmentCode}
+            {!event.isUnavailabilityBlock && (
+              <div className="p-3.5 rounded-lg border border-border bg-background/40 space-y-1">
+                <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                  <Wrench size={12} className="text-[#E63946]" />
+                  EQUIPAMENTO / MÁQUINA
+                </span>
+                <div className="font-sans font-bold text-sm text-foreground">
+                  {event.equipment || 'Não especificado'}
                 </div>
-              )}
-            </div>
+                {event.equipmentCode && (
+                  <div className="font-mono text-xs text-[#E63946] font-semibold">
+                    TAG: {event.equipmentCode}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="p-3.5 rounded-lg border border-border bg-background/40 space-y-1">
               <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                <MapPin size={12} className="text-[#E63946]" />
+                <MapPin
+                  size={12}
+                  className={event.isUnavailabilityBlock ? 'text-purple-400' : 'text-[#E63946]'}
+                />
                 SETOR & LOCALIZAÇÃO
               </span>
-              <div className="font-sans font-bold text-sm text-foreground">{event.sector}</div>
+              <div className="font-sans font-bold text-sm text-foreground">
+                {event.sector || 'Todos os setores'}
+              </div>
               <div className="text-xs text-muted-foreground truncate">
                 {event.location || 'Planta Principal Dicorpo'}
               </div>
@@ -292,31 +338,47 @@ export const CalendarEventDetailDrawer: React.FC<CalendarEventDetailDrawerProps>
           {/* Related Modules Quick Links */}
           <div className="p-4 rounded-xl bg-muted/30 border border-border/80 space-y-2">
             <div className="text-[11px] font-condensed font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <Sparkles size={13} className="text-[#E63946]" />
-              VÍNCULO COM OUTROS MÓDULOS
+              <Sparkles
+                size={13}
+                className={event.isUnavailabilityBlock ? 'text-purple-400' : 'text-[#E63946]'}
+              />
+              {event.isUnavailabilityBlock
+                ? 'INFORMAÇÕES DE PLANEJAMENTO'
+                : 'VÍNCULO COM A ORDEM DE SERVIÇO'}
             </div>
 
-            {event.workOrderId && (
+            {event.workOrderId ? (
               <button
                 type="button"
                 onClick={() => {
                   onClose()
                   navigate(`/chamados-os/${event.workOrderId}`)
                 }}
-                className="w-full p-2.5 rounded-lg bg-card border border-border hover:border-[#E63946]/50 hover:bg-[#E63946]/5 transition-all flex items-center justify-between text-xs group"
+                className="w-full p-2.5 rounded-lg bg-card border border-[#E63946]/40 hover:border-[#E63946] hover:bg-[#E63946]/10 transition-all flex items-center justify-between text-xs group"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <Wrench size={14} className="text-[#E63946] flex-shrink-0" />
-                  <span className="font-semibold text-foreground group-hover:text-[#E63946]">
-                    Ver Ordem de Serviço Vinculada
-                  </span>
+                  <Wrench size={15} className="text-[#E63946] flex-shrink-0" />
+                  <div className="text-left">
+                    <span className="font-semibold text-foreground group-hover:text-[#E63946] block">
+                      Ver Ficha Completa da OS ({event.workOrderCode || event.workOrderId})
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">
+                      Materiais, apontamento de tempo, anexos e histórico
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1 text-[#E63946] font-mono font-bold text-xs">
+                <div className="flex items-center gap-1 text-[#E63946] font-mono font-bold text-xs shrink-0">
                   <span>Abrir OS</span>
-                  <ArrowRight size={12} />
+                  <ArrowRight size={13} />
                 </div>
               </button>
-            )}
+            ) : event.isUnavailabilityBlock ? (
+              <div className="p-3 rounded-lg bg-background/50 border border-border text-xs text-muted-foreground">
+                <span className="font-semibold text-foreground">Regra Operacional:</span> Este
+                evento é um bloqueio de indisponibilidade interno. Não há Ordem de Serviço associada
+                para garantir a clareza dos indicadores MTBF/MTTR da planta.
+              </div>
+            ) : null}
 
             {event.preventivePlanId && (
               <button
@@ -382,7 +444,7 @@ export const CalendarEventDetailDrawer: React.FC<CalendarEventDetailDrawerProps>
             Fechar
           </button>
 
-          {event.workOrderId && (
+          {event.workOrderId ? (
             <button
               type="button"
               onClick={() => {
@@ -392,8 +454,10 @@ export const CalendarEventDetailDrawer: React.FC<CalendarEventDetailDrawerProps>
               className="px-4 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider transition-all shadow-sm shadow-[#E63946]/30 flex items-center gap-1.5 min-h-[38px]"
             >
               <ExternalLink size={14} />
-              Acessar Ficha da OS
+              Acessar Ficha da OS ({event.workOrderCode || 'Ver OS'})
             </button>
+          ) : (
+            <div className="text-[11px] text-muted-foreground font-mono">PCM DICORPO</div>
           )}
         </div>
       </aside>

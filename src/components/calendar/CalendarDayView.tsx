@@ -160,7 +160,7 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
                     className="h-full min-h-[48px] rounded-lg border border-dashed border-border/50 flex items-center justify-between px-3 text-muted-foreground/50 opacity-0 group-hover:opacity-100 hover:border-[#E63946]/50 hover:text-[#E63946] hover:bg-[#E63946]/5 transition-all cursor-pointer select-none"
                   >
                     <span className="text-xs font-condensed font-bold uppercase tracking-wider">
-                      + Agendar intervenção às {hour}
+                      + Agendar OS ou Bloqueio às {hour}
                     </span>
                     <Plus size={14} />
                   </div>

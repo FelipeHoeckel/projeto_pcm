@@ -130,13 +130,19 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                         isSelected && 'ring-1 ring-[#E63946] font-extrabold',
                         'hover:brightness-110 active:scale-98',
                       )}
-                      title={`${event.startTime} - ${event.title} (${event.responsible})`}
+                      title={`${event.isUnavailabilityBlock ? '⛔ BLOQUEIO: ' : ''}${event.startTime} - ${event.title} (${event.responsible || 'PCM'})`}
                     >
                       <span
                         className={cn('w-1.5 h-1.5 rounded-full flex-shrink-0', style.dotColor)}
                       />
                       <span className="font-mono text-[9px] opacity-80">{event.startTime}</span>
-                      <span className="truncate">{event.title}</span>
+                      {event.isUnavailabilityBlock ? (
+                        <span className="truncate font-semibold text-purple-300">
+                          ⛔ {event.title.replace(/^Bloqueio:\s*/, '')}
+                        </span>
+                      ) : (
+                        <span className="truncate">{event.title}</span>
+                      )}
                     </div>
                   )
                 })}

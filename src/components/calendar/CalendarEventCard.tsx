@@ -13,6 +13,9 @@ import {
   PlayCircle,
   XCircle,
   GripVertical,
+  CalendarOff,
+  ExternalLink,
+  Lock,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -29,9 +32,20 @@ export interface EventStyleConfig {
 
 export function getEventTypeStyle(type: CalendarEventType): EventStyleConfig {
   switch (type) {
+    case 'Bloqueio de Indisponibilidade':
+      return {
+        bg: 'bg-purple-500/10 hover:bg-purple-500/15 dark:bg-purple-950/30 dark:hover:bg-purple-900/40',
+        border: 'border-purple-500/40 border-dashed dark:border-purple-400/40',
+        text: 'text-purple-400 dark:text-purple-300',
+        badgeBg: 'bg-purple-500/20',
+        badgeText: 'text-purple-300',
+        accentColor: '#A855F7',
+        dotColor: 'bg-purple-500',
+        icon: CalendarOff,
+      }
     case 'Preventiva':
       return {
-        bg: 'bg-[#3DD68C]/10 hover:bg-[#3DD68C]/15',
+        bg: 'bg-[#3DD68C]/10 hover:bg-[#3DD68C]/15 dark:bg-[#3DD68C]/5',
         border: 'border-[#3DD68C]/35',
         text: 'text-[#3DD68C]',
         badgeBg: 'bg-[#3DD68C]/15',
@@ -42,7 +56,7 @@ export function getEventTypeStyle(type: CalendarEventType): EventStyleConfig {
       }
     case 'OS Agendada':
       return {
-        bg: 'bg-[#E63946]/10 hover:bg-[#E63946]/15',
+        bg: 'bg-[#E63946]/10 hover:bg-[#E63946]/15 dark:bg-[#E63946]/5',
         border: 'border-[#E63946]/35',
         text: 'text-[#FF5A67]',
         badgeBg: 'bg-[#E63946]/15',
@@ -53,7 +67,7 @@ export function getEventTypeStyle(type: CalendarEventType): EventStyleConfig {
       }
     case 'Visita de Terceiro':
       return {
-        bg: 'bg-[#FFB020]/10 hover:bg-[#FFB020]/15',
+        bg: 'bg-[#FFB020]/10 hover:bg-[#FFB020]/15 dark:bg-[#FFB020]/5',
         border: 'border-[#FFB020]/35',
         text: 'text-[#FFB020]',
         badgeBg: 'bg-[#FFB020]/15',
@@ -64,7 +78,7 @@ export function getEventTypeStyle(type: CalendarEventType): EventStyleConfig {
       }
     case 'Preditiva':
       return {
-        bg: 'bg-[#4DA3FF]/10 hover:bg-[#4DA3FF]/15',
+        bg: 'bg-[#4DA3FF]/10 hover:bg-[#4DA3FF]/15 dark:bg-[#4DA3FF]/5',
         border: 'border-[#4DA3FF]/35',
         text: 'text-[#4DA3FF]',
         badgeBg: 'bg-[#4DA3FF]/15',
@@ -200,23 +214,69 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
         </div>
       </div>
 
-      {/* Middle row: Event Title */}
+      {/* Middle row: Event Title & Badges */}
       <div>
-        <h4
-          className={cn(
-            'font-condensed font-bold uppercase tracking-tight text-foreground transition-colors group-hover:text-[#E63946]',
-            compact ? 'text-xs line-clamp-1' : 'text-sm line-clamp-2',
-          )}
-        >
-          {event.title}
-        </h4>
-        {event.equipment && (
-          <p className="text-[11px] text-muted-foreground font-sans truncate mt-0.5">
-            <span className="font-medium text-foreground">{event.equipment}</span>
-            {event.equipmentCode && (
-              <span className="font-mono text-muted-foreground ml-1">({event.equipmentCode})</span>
+        {event.isUnavailabilityBlock ? (
+          <div className="space-y-1">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-condensed text-[10px] font-bold uppercase">
+                <Lock size={10} />
+                Bloqueio de Agenda
+              </span>
+              {event.impactLevel && (
+                <span className="px-1.5 py-0.5 rounded bg-background/80 text-muted-foreground text-[10px] font-sans border border-border">
+                  {event.impactLevel}
+                </span>
+              )}
+            </div>
+            <h4
+              className={cn(
+                'font-condensed font-bold uppercase tracking-tight text-foreground transition-colors group-hover:text-purple-400',
+                compact ? 'text-xs line-clamp-1' : 'text-sm line-clamp-2',
+              )}
+            >
+              {event.title}
+            </h4>
+            {event.unavailabilityReason && !compact && (
+              <p className="text-[11px] text-purple-300/90 font-sans italic line-clamp-2 mt-0.5 bg-purple-950/20 p-1.5 rounded border border-purple-500/20">
+                &ldquo;{event.unavailabilityReason}&rdquo;
+              </p>
             )}
-          </p>
+          </div>
+        ) : (
+          <div>
+            {event.workOrderId && (
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-[#E63946]/20 text-[#FF5A67] border border-[#E63946]/30 inline-flex items-center gap-1">
+                  <Wrench size={10} />
+                  {event.workOrderCode || 'OS Vinculada'}
+                </span>
+                {event.workOrderStatus && (
+                  <span className="text-[9px] font-condensed uppercase text-muted-foreground px-1 bg-background/60 rounded border border-border">
+                    {event.workOrderStatus}
+                  </span>
+                )}
+              </div>
+            )}
+            <h4
+              className={cn(
+                'font-condensed font-bold uppercase tracking-tight text-foreground transition-colors group-hover:text-[#E63946]',
+                compact ? 'text-xs line-clamp-1' : 'text-sm line-clamp-2',
+              )}
+            >
+              {event.title}
+            </h4>
+            {event.equipment && (
+              <p className="text-[11px] text-muted-foreground font-sans truncate mt-0.5">
+                <span className="font-medium text-foreground">{event.equipment}</span>
+                {event.equipmentCode && (
+                  <span className="font-mono text-muted-foreground ml-1">
+                    ({event.equipmentCode})
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
         )}
       </div>
 
@@ -224,12 +284,17 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
       {!compact && (
         <div className="pt-1.5 border-t border-border/40 flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-muted-foreground font-sans">
           <div className="flex items-center gap-1 min-w-0">
-            {event.responsibleType === 'terceiro' ? (
+            {event.isUnavailabilityBlock ? (
+              <Lock size={12} className="text-purple-400 flex-shrink-0" />
+            ) : event.responsibleType === 'terceiro' ? (
               <Building2 size={12} className="text-[#FFB020] flex-shrink-0" />
             ) : (
               <Users size={12} className="text-muted-foreground flex-shrink-0" />
             )}
-            <span className="truncate text-foreground/90 font-medium">{event.responsible}</span>
+            <span className="truncate text-foreground/90 font-medium">
+              {event.responsible ||
+                (event.isUnavailabilityBlock ? 'Equipe Operacional' : 'A definir')}
+            </span>
             {event.company && (
               <span className="text-[10px] text-muted-foreground truncate max-w-[120px]">
                 ({event.company})
@@ -237,10 +302,12 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-1 text-[10px] font-condensed uppercase tracking-wider text-muted-foreground">
-            <MapPin size={10} />
-            <span className="truncate max-w-[100px]">{event.sector}</span>
-          </div>
+          {event.sector && (
+            <div className="flex items-center gap-1 text-[10px] font-condensed uppercase tracking-wider text-muted-foreground">
+              <MapPin size={10} />
+              <span className="truncate max-w-[110px]">{event.sector}</span>
+            </div>
+          )}
         </div>
       )}
     </div>

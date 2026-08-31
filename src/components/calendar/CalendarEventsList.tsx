@@ -119,7 +119,7 @@ export const CalendarEventsList: React.FC<CalendarEventsListProps> = ({
         </div>
 
         <div className="text-xs text-muted-foreground font-sans">
-          Total de <strong>{events.length}</strong> intervenções encontradas
+          Total de <strong>{events.length}</strong> eventos operacionais encontrados
         </div>
       </div>
 

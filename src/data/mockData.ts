@@ -1,6 +1,12 @@
 // Centralized mock data for PCM Dicorpo platform
 
-export type CalendarEventType = 'Preventiva' | 'OS Agendada' | 'Visita de Terceiro' | 'Preditiva'
+export type CalendarEventType =
+  | 'OS Agendada'
+  | 'Preventiva'
+  | 'Preditiva'
+  | 'Visita de Terceiro'
+  | 'Bloqueio de Indisponibilidade'
+
 export type CalendarEventStatus =
   | 'Programado'
   | 'Em Andamento'
@@ -8,27 +14,47 @@ export type CalendarEventStatus =
   | 'Atrasado'
   | 'Cancelado'
 
+export type UnavailabilityReasonCategory =
+  | 'Trabalho Externo'
+  | 'Parada Operacional'
+  | 'Treinamento / Capacitação'
+  | 'Manutenção de Infraestrutura'
+  | 'Férias / Ausência'
+  | 'Outros'
+
 export interface CalendarEvent {
   id: string
   title: string
   type: CalendarEventType
   status: CalendarEventStatus
-  date: string // YYYY-MM-DD (ISO) or DD/MM for legacy
+  date: string // YYYY-MM-DD (ISO)
   startTime: string // HH:mm
   endTime: string // HH:mm
   duration: string
   equipment?: string
   equipmentCode?: string
-  sector: string
-  responsible: string // Technician or Contractor name
-  responsibleType: 'interno' | 'terceiro'
+  sector?: string
+  responsible?: string // Technician, Contractor name, or Operator
+  responsibleType?: 'interno' | 'terceiro'
   company?: string
-  workOrderId?: string
+  workOrderId?: string // Direct reference to linked WorkOrder
+  workOrderCode?: string
+  workOrderStatus?: OSStatus
   preventivePlanId?: string
   priority?: 'Crítica' | 'Alta' | 'Média' | 'Baixa'
   description?: string
   location?: string
   tags?: string[]
+
+  // Fields specific to Unavailability Blocks (non-OS events)
+  isUnavailabilityBlock?: boolean
+  unavailabilityReason?: string // Free text reason (Motivo livre)
+  unavailabilityCategory?: UnavailabilityReasonCategory
+  impactLevel?:
+    | 'Parada Total de Linha'
+    | 'Parada Parcial'
+    | 'Indisponibilidade de Pessoal'
+    | 'Informativo'
 }
 
 export interface KPIData {
@@ -2681,13 +2707,159 @@ export const MOCK_REPORTS: ReportItem[] = [
 ]
 
 // Enriched Calendar items for /calendario Operational Planning
+// Features all Work Orders, Preventives, Predictives, and Unavailability / Agenda Blocks
 export const MOCK_OPERATIONAL_EVENTS: CalendarEvent[] = [
+  // 1. OS-2024-0147 (Corretiva Emergencial Crítica na Prensa)
   {
-    id: 'ev-1',
-    title: 'Preventiva Semanal Sistema Hidráulico',
+    id: 'ev-os-147',
+    title: 'OS-2024-0147: Reparo de Vazamento Hidráulico Válvula Direcional',
+    type: 'OS Agendada',
+    status: 'Em Andamento',
+    date: '2024-09-04',
+    startTime: '08:30',
+    endTime: '11:30',
+    duration: '3h',
+    equipment: 'Prensa Hidráulica 300T',
+    equipmentCode: 'PRE-003',
+    sector: 'Estamparia A',
+    location: 'Galpão 02 - Linha 1',
+    responsible: 'Marcos Almeida / Carlos Mendes',
+    responsibleType: 'interno',
+    workOrderId: 'os-147',
+    workOrderCode: 'OS-2024-0147',
+    workOrderStatus: 'Aberta',
+    priority: 'Crítica',
+    description:
+      'Vazamento hidráulico severo na válvula direcional principal do cilindro mestre. Substituição de solenóide e kit de O-Rings NBR.',
+    tags: ['OS-2024-0147', 'Emergencial', 'Crítica', 'Hidráulica'],
+  },
+  // 2. OS-2024-0146 (Corretiva Compressor Parafuso 75CV)
+  {
+    id: 'ev-os-146',
+    title: 'OS-2024-0146: Desobstrução Radiador de Óleo & Alarme Térmico',
+    type: 'OS Agendada',
+    status: 'Em Andamento',
+    date: '2024-09-04',
+    startTime: '07:45',
+    endTime: '10:00',
+    duration: '2h15m',
+    equipment: 'Compressor Parafuso 75CV',
+    equipmentCode: 'CMP-004',
+    sector: 'Utilidades',
+    location: 'Central de Ar Comprimido',
+    responsible: 'Carlos Mendes',
+    responsibleType: 'interno',
+    workOrderId: 'os-146',
+    workOrderCode: 'OS-2024-0146',
+    workOrderStatus: 'Em Andamento',
+    priority: 'Alta',
+    description:
+      'Temperatura de descarga acima do limite de segurança (94°C) com alarme contínuo. Limpeza de aletas e verificação de óleo ISO VG 68.',
+    tags: ['OS-2024-0146', 'Térmica', 'Ar Comprimido'],
+  },
+  // 3. OS-2024-0145 (Corretiva Programada Torno CNC 02)
+  {
+    id: 'ev-os-145',
+    title: 'OS-2024-0145: Substituição do Rolamento 7008-C Eixo Z',
+    type: 'OS Agendada',
+    status: 'Programado',
+    date: '2024-09-05',
+    startTime: '15:00',
+    endTime: '18:00',
+    duration: '3h',
+    equipment: 'Torno CNC 02',
+    equipmentCode: 'TNC-002',
+    sector: 'Usinagem Pesada',
+    location: 'Bloco C - Célula 03',
+    responsible: 'Roberto Santos',
+    responsibleType: 'interno',
+    workOrderId: 'os-145',
+    workOrderCode: 'OS-2024-0145',
+    workOrderStatus: 'Aguardando Peça / Terceiro',
+    priority: 'Média',
+    description:
+      'Substituição do rolamento de precisão do fuso principal eixo Z devido a vibração metálica em alta rotação.',
+    tags: ['OS-2024-0145', 'Usinagem', 'Rolamento'],
+  },
+  // 4. OS-2024-0148 (Injetora Termoplástica 01)
+  {
+    id: 'ev-os-148',
+    title: 'OS-2024-0148: Validação do Sensor Indutivo M12 Molde',
+    type: 'OS Agendada',
+    status: 'Em Andamento',
+    date: '2024-09-04',
+    startTime: '11:00',
+    endTime: '12:30',
+    duration: '1.5h',
+    equipment: 'Injetora Termoplástica 01',
+    equipmentCode: 'INJ-001',
+    sector: 'Injeção Plástica',
+    location: 'Galpão 01 - Linha 2',
+    responsible: 'Lucas Pereira',
+    responsibleType: 'interno',
+    workOrderId: 'os-148',
+    workOrderCode: 'OS-2024-0148',
+    workOrderStatus: 'Aguardando Validação',
+    priority: 'Alta',
+    description:
+      'Falha intermitente no sensor indutivo de fechamento do molde. Recalibração e teste de 20 ciclos.',
+    tags: ['OS-2024-0148', 'Automação', 'Validação'],
+  },
+  // 5. OS-2024-0144 (Preventiva Concluída Esteira)
+  {
+    id: 'ev-os-144',
+    title: 'OS-2024-0144: Revisão Quinzenal de Correia e Mancais',
+    type: 'Preventiva',
+    status: 'Concluído',
+    date: '2024-09-03',
+    startTime: '14:00',
+    endTime: '15:30',
+    duration: '1.5h',
+    equipment: 'Esteira Transportadora Principal',
+    equipmentCode: 'EST-007',
+    sector: 'Linha de Montagem',
+    location: 'Linha 02 - Montagem Final',
+    responsible: 'Lucas Pereira',
+    responsibleType: 'interno',
+    workOrderId: 'os-144',
+    workOrderCode: 'OS-2024-0144',
+    workOrderStatus: 'Concluída',
+    priority: 'Baixa',
+    description:
+      'Ajuste de tensão da correia motora, reaperto de mancais e lubrificação com Graxa EP2.',
+    tags: ['OS-2024-0144', 'Preventiva', 'Concluída'],
+  },
+  // 6. OS-2024-0143 (Caldeira 02 Concluída)
+  {
+    id: 'ev-os-143',
+    title: 'OS-2024-0143: Calibração Trimestral Queimador e Válvulas NR-13',
+    type: 'Preventiva',
+    status: 'Concluído',
+    date: '2024-09-03',
+    startTime: '10:20',
+    endTime: '13:30',
+    duration: '3h10m',
+    equipment: 'Caldeira a Gás 02',
+    equipmentCode: 'CAL-002',
+    sector: 'Utilidades',
+    location: 'Casa de Caldeiras',
+    responsible: 'Carlos Mendes',
+    responsibleType: 'interno',
+    workOrderId: 'os-143',
+    workOrderCode: 'OS-2024-0143',
+    workOrderStatus: 'Concluída',
+    priority: 'Média',
+    description:
+      'Inspeção preventiva do queimador de gás, teste de purgador e laudo de conformidade NR-13.',
+    tags: ['OS-2024-0143', 'NR-13', 'Térmica'],
+  },
+  // 7. OS-2024-0154 (Preventiva Prensa Programada)
+  {
+    id: 'ev-os-154',
+    title: 'OS-2024-0154: Inspeção Semanal do Sistema Hidráulico',
     type: 'Preventiva',
     status: 'Programado',
-    date: '2024-09-04',
+    date: '2024-09-05',
     startTime: '08:00',
     endTime: '11:00',
     duration: '3h',
@@ -2697,36 +2869,43 @@ export const MOCK_OPERATIONAL_EVENTS: CalendarEvent[] = [
     location: 'Galpão 02 - Linha 1',
     responsible: 'Lucas Pereira',
     responsibleType: 'interno',
+    workOrderId: 'os-154',
+    workOrderCode: 'OS-2024-0154',
+    workOrderStatus: 'Aberta',
     preventivePlanId: 'prev-1',
     priority: 'Alta',
     description:
-      'Checklist de 14 itens: checagem de pressão, reaperto de flanges, análise visual de vazamentos.',
-    tags: ['Hidráulica', 'Checklist 14 itens', 'Parada Linha 1'],
+      'Checklist de 14 itens: checagem de pressão em 210 bar, reaperto de flanges e análise visual.',
+    tags: ['OS-2024-0154', 'Preventiva', 'Hidráulica'],
   },
+  // 8. OS-2024-0155 (Preditiva Vibração Torno CNC 02)
   {
-    id: 'ev-2',
-    title: 'Substituição Válvula Direcional Cilindro',
-    type: 'OS Agendada',
-    status: 'Em Andamento',
+    id: 'ev-os-155',
+    title: 'OS-2024-0155: Coleta Espectral FFT de Vibração & Termografia',
+    type: 'Preditiva',
+    status: 'Programado',
     date: '2024-09-04',
-    startTime: '09:00',
-    endTime: '11:30',
-    duration: '2.5h',
-    equipment: 'Prensa Hidráulica 300T',
-    equipmentCode: 'PRE-003',
-    sector: 'Estamparia A',
-    location: 'Galpão 02 - Linha 1',
-    responsible: 'Carlos Mendes',
+    startTime: '14:00',
+    endTime: '16:00',
+    duration: '2h',
+    equipment: 'Torno CNC Usinagem 02',
+    equipmentCode: 'TNC-002',
+    sector: 'Usinagem Pesada',
+    location: 'Bloco C - Célula 03',
+    responsible: 'Roberto Santos',
     responsibleType: 'interno',
-    workOrderId: 'os-147',
-    priority: 'Crítica',
+    workOrderId: 'os-155',
+    workOrderCode: 'OS-2024-0155',
+    workOrderStatus: 'Em Andamento',
+    priority: 'Média',
     description:
-      'Troca da válvula solenoide 24V e kit de anéis O-Ring para sanar vazamento mestre.',
-    tags: ['OS-2024-0147', 'Emergencial', 'Crítica'],
+      'Análise de vibração espectral FFT e termografia nos rolamentos do fuso eixo Z e motor de avanço.',
+    tags: ['OS-2024-0155', 'Preditiva', 'Vibração', 'FFT'],
   },
+  // 9. OS-2024-0149 (Serviço de Terceiros Subestação)
   {
-    id: 'ev-3',
-    title: 'Visita Técnica: Termografia em Subestação 13.8kV',
+    id: 'ev-os-149',
+    title: 'OS-2024-0149: Termografia de Subestação 13.8kV (EletroPlanta)',
     type: 'Visita de Terceiro',
     status: 'Programado',
     date: '2024-09-04',
@@ -2741,55 +2920,17 @@ export const MOCK_OPERATIONAL_EVENTS: CalendarEvent[] = [
     responsibleType: 'terceiro',
     company: 'EletroPlanta Serviços Técnicos',
     workOrderId: 'os-149',
+    workOrderCode: 'OS-2024-0149',
+    workOrderStatus: 'Aberta',
     priority: 'Alta',
     description:
       'Inspeção termográfica dos barramentos primários, transformador T1 e emissão de laudo técnico NR-10.',
-    tags: ['Especialista NR-10', 'Contrato Terceirizado', 'Termografia'],
+    tags: ['OS-2024-0149', 'Terceirizado', 'NR-10', 'EletroPlanta'],
   },
+  // 10. OS-2024-0151 (Serviço de Terceiros Válvulas NR-13)
   {
-    id: 'ev-4',
-    title: 'Aferição de Vibração do Fuso Eixo Z',
-    type: 'Preditiva',
-    status: 'Programado',
-    date: '2024-09-04',
-    startTime: '16:00',
-    endTime: '17:30',
-    duration: '1.5h',
-    equipment: 'Torno CNC 02',
-    equipmentCode: 'TNC-002',
-    sector: 'Usinagem Pesada',
-    location: 'Bloco C - Célula 03',
-    responsible: 'Roberto Santos',
-    responsibleType: 'interno',
-    workOrderId: 'os-145',
-    priority: 'Média',
-    description: 'Coleta de dados de vibração FFT com acelerômetro triaxial pós-ajuste.',
-    tags: ['Preditiva', 'FFT', 'Análise Vibração'],
-  },
-  {
-    id: 'ev-5',
-    title: 'Preventiva: Troca de Filtros e Lubrificação',
-    type: 'Preventiva',
-    status: 'Programado',
-    date: '2024-09-05',
-    startTime: '07:30',
-    endTime: '10:30',
-    duration: '3h',
-    equipment: 'Compressor Parafuso 75CV',
-    equipmentCode: 'CMP-004',
-    sector: 'Utilidades',
-    location: 'Central de Ar Comprimido',
-    responsible: 'Carlos Mendes',
-    responsibleType: 'interno',
-    preventivePlanId: 'prev-2',
-    priority: 'Média',
-    description:
-      'Substituição do elemento separador de ar/óleo, filtros de admissão e reposição ISO VG 68.',
-    tags: ['Lubrificação', 'Ar Comprimido', 'Checklist 22 itens'],
-  },
-  {
-    id: 'ev-6',
-    title: 'Visita: Calibração de Válvulas NR-13',
+    id: 'ev-os-151',
+    title: 'OS-2024-0151: Calibração de Válvulas NR-13 (Caldearia Gaúcha)',
     type: 'Visita de Terceiro',
     status: 'Programado',
     date: '2024-09-05',
@@ -2804,34 +2945,17 @@ export const MOCK_OPERATIONAL_EVENTS: CalendarEvent[] = [
     responsibleType: 'terceiro',
     company: 'Caldearia & Solda Gaúcha',
     workOrderId: 'os-151',
+    workOrderCode: 'OS-2024-0151',
+    workOrderStatus: 'Aguardando Peça / Terceiro',
     priority: 'Alta',
     description:
-      'Teste de estanqueidade e calibração das válvulas de alívio e segurança com bancada móvel rastreada RBC.',
-    tags: ['OS-2024-0151', 'Auditoria NR-13', 'Segurança', 'Válvula Alívio'],
+      'Calibração de válvulas de segurança e estanqueidade com bancada móvel rastreada RBC em conformidade NR-13.',
+    tags: ['OS-2024-0151', 'Terceirizado', 'NR-13'],
   },
+  // 11. OS-2024-0152 (Serviço de Terceiros Chiller RefrigeraSul)
   {
-    id: 'ev-7',
-    title: 'Instalação Cabo de Aço e Fim de Curso',
-    type: 'OS Agendada',
-    status: 'Programado',
-    date: '2024-09-05',
-    startTime: '10:00',
-    endTime: '12:30',
-    duration: '2.5h',
-    equipment: 'Ponte Rolante 10T',
-    equipmentCode: 'PON-010',
-    sector: 'Almoxarifado Geral',
-    location: 'Armazém de Matéria-Prima',
-    responsible: 'Lucas Pereira',
-    responsibleType: 'interno',
-    workOrderId: 'os-150',
-    priority: 'Crítica',
-    description: 'Troca do cabo de aço 16mm e reaperto de sapatas do freio eletromagnético.',
-    tags: ['OS-2024-0150', 'Elevação de Carga', 'Interdição'],
-  },
-  {
-    id: 'ev-8',
-    title: 'Inspeção Semestral Chiller e Torres de Resfriamento',
+    id: 'ev-os-152',
+    title: 'OS-2024-0152: Higienização Química & Gás Chiller 50TR',
     type: 'Visita de Terceiro',
     status: 'Programado',
     date: '2024-09-06',
@@ -2842,79 +2966,21 @@ export const MOCK_OPERATIONAL_EVENTS: CalendarEvent[] = [
     equipmentCode: 'CHL-001',
     sector: 'Utilidades',
     location: 'Casa de Máquinas',
-    responsible: 'Juliana Costa',
+    responsible: 'Juliana Costa (RefrigeraSul)',
     responsibleType: 'terceiro',
     company: 'RefrigeraSul Manutenção Térmica',
     workOrderId: 'os-152',
+    workOrderCode: 'OS-2024-0152',
+    workOrderStatus: 'Aberta',
     priority: 'Média',
     description:
-      'Limpeza química das serpentinas condensadoras e verificação de carga de gás refrigerante R-410A.',
-    tags: ['OS-2024-0152', 'Refrigeração', 'HVAC', 'Química'],
+      'Inspeção semestral do chiller, limpeza química de serpentinas e reposição de carga de gás R-410A.',
+    tags: ['OS-2024-0152', 'Terceirizado', 'HVAC'],
   },
+  // 12. OS-2024-0153 (Serviço de Terceiros Hidrotec)
   {
-    id: 'ev-9',
-    title: 'Preventiva Quinzenal: Alinhamento de Esteira',
-    type: 'Preventiva',
-    status: 'Programado',
-    date: '2024-09-06',
-    startTime: '14:00',
-    endTime: '16:00',
-    duration: '2h',
-    equipment: 'Esteira Transportadora Principal',
-    equipmentCode: 'EST-007',
-    sector: 'Linha de Montagem',
-    location: 'Linha 02 - Montagem Final',
-    responsible: 'Roberto Santos',
-    responsibleType: 'interno',
-    preventivePlanId: 'prev-3',
-    priority: 'Baixa',
-    description:
-      'Revisão do conjunto moto-redutor, lubrificação de roletes e tensionamento pneumático.',
-    tags: ['Linha de Montagem', 'Rolamentos'],
-  },
-  {
-    id: 'ev-10',
-    title: 'Manutenção Preditiva Ultrassom em Mancais',
-    type: 'Preditiva',
-    status: 'Programado',
-    date: '2024-09-07',
-    startTime: '09:00',
-    endTime: '11:00',
-    duration: '2h',
-    equipment: 'Compressor Parafuso 75CV',
-    equipmentCode: 'CMP-004',
-    sector: 'Utilidades',
-    location: 'Central de Ar Comprimido',
-    responsible: 'Carlos Mendes',
-    responsibleType: 'interno',
-    priority: 'Baixa',
-    description:
-      'Inspeção por ultrassom acústico para detecção antecipada de microfissuras em pistas de rolamento.',
-    tags: ['Ultrassom', 'Preditiva'],
-  },
-  {
-    id: 'ev-11',
-    title: 'Preventiva Mensal Injetora de Plástico',
-    type: 'Preventiva',
-    status: 'Programado',
-    date: '2024-09-09',
-    startTime: '08:00',
-    endTime: '12:00',
-    duration: '4h',
-    equipment: 'Injetora Termoplástica 01',
-    equipmentCode: 'INJ-001',
-    sector: 'Injeção Plástica',
-    location: 'Galpão 01 - Linha 2',
-    responsible: 'Lucas Pereira',
-    responsibleType: 'interno',
-    priority: 'Alta',
-    description:
-      'Revisão do grupo injetor, resistências elétricas de aquecimento e troca de filtros de sucção hidráulica.',
-    tags: ['Injeção', 'Hidráulica', 'Termopar'],
-  },
-  {
-    id: 'ev-12',
-    title: 'Visita Técnica: Auditoria Hidráulica Hidrotec',
+    id: 'ev-os-153',
+    title: 'OS-2024-0153: Auditoria Hidráulica 250 Bar (Hidrotec)',
     type: 'Visita de Terceiro',
     status: 'Programado',
     date: '2024-09-10',
@@ -2925,134 +2991,137 @@ export const MOCK_OPERATIONAL_EVENTS: CalendarEvent[] = [
     equipmentCode: 'PRE-003',
     sector: 'Estamparia A',
     location: 'Galpão 02 - Linha 1',
-    responsible: 'Marcos Vinicius',
+    responsible: 'Marcos Vinicius (Hidrotec)',
     responsibleType: 'terceiro',
     company: 'Hidrotec Automação & Hidráulica',
     workOrderId: 'os-153',
+    workOrderCode: 'OS-2024-0153',
+    workOrderStatus: 'Aberta',
     priority: 'Alta',
     description:
-      'Revisão de acumuladores de nitrogênio, blocos manifold e testes de estanqueidade sob 250 bar.',
-    tags: ['OS-2024-0153', 'Hidrotec', '250 Bar', 'Alta Pressão'],
+      'Auditoria técnica especializada em sistema de alta pressão (250 bar) e revisão de acumuladores de nitrogênio.',
+    tags: ['OS-2024-0153', 'Terceirizado', 'Alta Pressão'],
   },
+  // 13. OS-2024-0150 (Emergencial Ponte Rolante Interditada)
   {
-    id: 'ev-13',
-    title: 'Revisão Geral e Limpeza de Painéis CLP',
-    type: 'Preventiva',
-    status: 'Programado',
-    date: '2024-09-11',
-    startTime: '13:00',
-    endTime: '16:00',
-    duration: '3h',
-    equipment: 'Torno CNC 02',
-    equipmentCode: 'TNC-002',
-    sector: 'Usinagem Pesada',
-    location: 'Bloco C - Célula 03',
-    responsible: 'Lucas Pereira',
-    responsibleType: 'interno',
-    priority: 'Média',
-    description:
-      'Aspiração de resíduos metálicos no painel elétrico, reaperto de bornes e teste das fontes chaveadas 24V.',
-    tags: ['CLP', 'Elétrica', 'Painel'],
-  },
-  {
-    id: 'ev-14',
-    title: 'OS Agendada: Calibração de Células de Carga',
+    id: 'ev-os-150',
+    title: 'OS-2024-0150: Troca Cabo de Aço 16mm & Fim de Curso',
     type: 'OS Agendada',
     status: 'Programado',
-    date: '2024-09-12',
-    startTime: '09:00',
-    endTime: '11:00',
-    duration: '2h',
-    equipment: 'Esteira Transportadora Principal',
-    equipmentCode: 'EST-007',
-    sector: 'Linha de Montagem',
-    location: 'Linha 02 - Montagem Final',
-    responsible: 'Carlos Mendes',
-    responsibleType: 'interno',
-    priority: 'Média',
-    description:
-      'Aferição com pesos-padrão aferidos pelo IPEM nas balanças de pesagem dinâmica da linha.',
-    tags: ['Metrologia', 'Balança'],
-  },
-  {
-    id: 'ev-15',
-    title: 'Preventiva Trimestral: Sistema de Combustão',
-    type: 'Preventiva',
-    status: 'Programado',
-    date: '2024-09-15',
-    startTime: '07:00',
-    endTime: '12:00',
-    duration: '5h',
-    equipment: 'Caldeira a Gás 02',
-    equipmentCode: 'CAL-002',
-    sector: 'Utilidades',
-    location: 'Casa de Caldeiras',
-    responsible: 'Paulo Fernando',
-    responsibleType: 'terceiro',
-    company: 'Caldearia & Solda Gaúcha',
-    preventivePlanId: 'prev-4',
-    priority: 'Alta',
-    description:
-      'Descarbonização do bico injetor, teste de fotocélula de chama e regulagem ar/gás.',
-    tags: ['NR-13', 'Queimador', 'Trimestral'],
-  },
-  {
-    id: 'ev-16',
-    title: 'Inspeção de Barramento e Disjuntores 63A',
-    type: 'Preventiva',
-    status: 'Concluído',
-    date: '2024-09-02',
+    date: '2024-09-05',
     startTime: '10:00',
-    endTime: '12:00',
-    duration: '2h',
-    equipment: 'Quadro Geral QG-01',
-    equipmentCode: 'QDG-001',
+    endTime: '12:30',
+    duration: '2.5h',
+    equipment: 'Ponte Rolante 10T',
+    equipmentCode: 'PON-010',
+    sector: 'Almoxarifado Geral',
+    location: 'Armazém de Matéria-Prima',
+    responsible: 'Valdir Santos / Lucas Pereira',
+    responsibleType: 'interno',
+    workOrderId: 'os-150',
+    workOrderCode: 'OS-2024-0150',
+    workOrderStatus: 'Aberta',
+    priority: 'Crítica',
+    description:
+      'Cabo de aço de içamento com sinais de desgaste e arames rompidos na ponta. Máquina interditada para segurança.',
+    tags: ['OS-2024-0150', 'Elevação', 'Interdição'],
+  },
+
+  // ==================== BLOQUEIOS DE AGENDA / INDISPONIBILIDADES (NÃO SÃO OS) ====================
+  // 14. Bloqueio: Parada Operacional Programada Linha 1 (Estamparia)
+  {
+    id: 'ev-blk-1',
+    title: 'Bloqueio: Parada Operacional Programada Linha de Estamparia A',
+    type: 'Bloqueio de Indisponibilidade',
+    status: 'Programado',
+    date: '2024-09-04',
+    startTime: '12:00',
+    endTime: '13:30',
+    duration: '1.5h',
     sector: 'Estamparia A',
     location: 'Galpão 02',
-    responsible: 'Lucas Pereira',
+    responsible: 'Marcos Almeida (Produção)',
     responsibleType: 'interno',
-    priority: 'Média',
-    description: 'Reaperto geral com torquímetro calibrado e limpeza por sopro ionizado.',
-    tags: ['Elétrica', 'Concluído'],
-  },
-  {
-    id: 'ev-17',
-    title: 'OS Agendada: Troca de Rolamento Eixo Secundário',
-    type: 'OS Agendada',
-    status: 'Concluído',
-    date: '2024-09-03',
-    startTime: '14:00',
-    endTime: '17:00',
-    duration: '3h',
-    equipment: 'Torno CNC 02',
-    equipmentCode: 'TNC-002',
-    sector: 'Usinagem Pesada',
-    location: 'Bloco C - Célula 03',
-    responsible: 'Roberto Santos',
-    responsibleType: 'interno',
-    priority: 'Média',
-    description: 'Substituição do rolamento 7008-C com montagem térmica controlada por indução.',
-    tags: ['Rolamento', 'Usinagem'],
-  },
-  {
-    id: 'ev-18',
-    title: 'Revisão dos Sensores de Segurança Óptica',
-    type: 'Preditiva',
-    status: 'Programado',
-    date: '2024-09-18',
-    startTime: '08:30',
-    endTime: '10:30',
-    duration: '2h',
-    equipment: 'Prensa Hidráulica 300T',
-    equipmentCode: 'PRE-003',
-    sector: 'Estamparia A',
-    location: 'Galpão 02 - Linha 1',
-    responsible: 'Lucas Pereira',
-    responsibleType: 'interno',
+    isUnavailabilityBlock: true,
+    unavailabilityCategory: 'Parada Operacional',
+    unavailabilityReason:
+      'Troca de matrizes pesadas, higienização de canaletas de cavaco e setup de bobina de aço inoxidável para o lote B.',
+    impactLevel: 'Parada Total de Linha',
     priority: 'Alta',
     description:
-      'Teste de tempo de resposta da cortina óptica de segurança NR-12 com medidor optoeletrônico.',
-    tags: ['NR-12', 'Segurança', 'Cortina de Luz'],
+      'Indisponibilidade operacional programada com a gerência industrial. Nenhuma OS corretiva deve ser agendada sem liberação do supervisor.',
+    tags: ['Bloqueio de Agenda', 'Parada Operacional', 'Estamparia A', 'Setup'],
+  },
+  // 15. Bloqueio: Trabalho Externo / Treinamento NR-12 em Porto Alegre
+  {
+    id: 'ev-blk-2',
+    title: 'Bloqueio: Trabalho Externo — Reciclagem Técnica NR-12 no Senai',
+    type: 'Bloqueio de Indisponibilidade',
+    status: 'Programado',
+    date: '2024-09-06',
+    startTime: '08:00',
+    endTime: '17:00',
+    duration: '9h',
+    sector: 'Utilidades',
+    responsible: 'Carlos Mendes',
+    responsibleType: 'interno',
+    isUnavailabilityBlock: true,
+    unavailabilityCategory: 'Trabalho Externo',
+    unavailabilityReason:
+      'Técnico Carlos Mendes ausente da planta para certificação avançada de segurança em sistemas eletro-hidráulicos NR-12.',
+    impactLevel: 'Indisponibilidade de Pessoal',
+    priority: 'Média',
+    description:
+      'Técnico indisponível para atendimentos no galpão durante todo o expediente de sexta-feira. Substituição emergencial por Lucas Pereira.',
+    tags: ['Bloqueio de Agenda', 'Trabalho Externo', 'Carlos Mendes', 'NR-12'],
+  },
+  // 16. Bloqueio: Manutenção Predial e Desligamento Programado Subestação
+  {
+    id: 'ev-blk-3',
+    title: 'Bloqueio: Desligamento de Energia Elétrica para Manutenção Predial',
+    type: 'Bloqueio de Indisponibilidade',
+    status: 'Programado',
+    date: '2024-09-07',
+    startTime: '13:00',
+    endTime: '17:00',
+    duration: '4h',
+    sector: 'Utilidades',
+    location: 'Subestação & Pátio Geral',
+    responsible: 'Robson Silva (Supervisor Manutenção)',
+    responsibleType: 'interno',
+    isUnavailabilityBlock: true,
+    unavailabilityCategory: 'Manutenção de Infraestrutura',
+    unavailabilityReason:
+      'Interrupção programada de fornecimento elétrico pela concessionária RGE para adequação de barramentos do transformador geral.',
+    impactLevel: 'Parada Total de Linha',
+    priority: 'Crítica',
+    description:
+      'Toda a fábrica estará sem energia primária. Apenas gerador de emergência suprirá SESMT e servidores.',
+    tags: ['Bloqueio de Agenda', 'Corte de Energia', 'Infraestrutura'],
+  },
+  // 17. Bloqueio: Parada Operacional para Inventário Físico do Almoxarifado
+  {
+    id: 'ev-blk-4',
+    title: 'Bloqueio: Inventário Físico Semestral do Almoxarifado Central',
+    type: 'Bloqueio de Indisponibilidade',
+    status: 'Programado',
+    date: '2024-09-09',
+    startTime: '07:30',
+    endTime: '12:00',
+    duration: '4.5h',
+    sector: 'Almoxarifado Geral',
+    location: 'Armazém de Matéria-Prima',
+    responsible: 'Valdir Santos',
+    responsibleType: 'interno',
+    isUnavailabilityBlock: true,
+    unavailabilityCategory: 'Parada Operacional',
+    unavailabilityReason:
+      'Fechamento das gavetas e prateleiras para contagem cíclica e auditoria contábil de rolamentos, peças sobressalentes e lubrificantes.',
+    impactLevel: 'Parada Parcial',
+    priority: 'Média',
+    description:
+      'Retiradas de peças apenas em casos de OS de prioridade Crítica autorizadas expressamente pelo Supervisor PCM.',
+    tags: ['Bloqueio de Agenda', 'Inventário', 'Almoxarifado'],
   },
 ]
 
