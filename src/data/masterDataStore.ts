@@ -8,6 +8,7 @@ import {
   SectorMaster,
   LocationMaster,
   RequesterMaster,
+  AdminUser,
   ServiceTypeMaster,
   MachineModelMaster,
   Equipment,
@@ -17,6 +18,7 @@ import {
   MOCK_SECTORS_MASTER,
   MOCK_LOCATIONS_MASTER,
   MOCK_REQUESTERS_MASTER,
+  MOCK_ADMIN_USERS,
   MOCK_SERVICE_TYPES_MASTER,
   MOCK_MACHINE_MODELS_MASTER,
   MOCK_EQUIPMENT_LIST,
@@ -255,6 +257,7 @@ class MasterDataStore {
   private sectors: SectorMaster[] = [...MOCK_SECTORS_MASTER]
   private locations: LocationMaster[] = [...MOCK_LOCATIONS_MASTER]
   private requesters: RequesterMaster[] = [...MOCK_REQUESTERS_MASTER]
+  private adminUsers: AdminUser[] = [...MOCK_ADMIN_USERS]
   private serviceTypes: ServiceTypeMaster[] = [...MOCK_SERVICE_TYPES_MASTER]
   private models: MachineModelMaster[] = [...MOCK_MACHINE_MODELS_MASTER]
   private assets: Equipment[] = [...MOCK_EQUIPMENT_LIST]
@@ -319,15 +322,47 @@ class MasterDataStore {
     this.notify()
   }
 
+  // --- USUÁRIOS ADMINISTRATIVOS ---
+  getAdminUsers(): AdminUser[] {
+    return [...this.adminUsers]
+  }
+
+  saveAdminUser(user: AdminUser): AdminUser {
+    const idx = this.adminUsers.findIndex((u) => u.id === user.id)
+    if (idx >= 0) {
+      this.adminUsers[idx] = user
+    } else {
+      this.adminUsers.push(user)
+    }
+    this.notify()
+    return user
+  }
+
   // --- SOLICITANTES ---
   getRequesters(): RequesterMaster[] {
     return [...this.requesters]
   }
 
+  getRequesterById(id: string): RequesterMaster | undefined {
+    return this.requesters.find((r) => r.id === id)
+  }
+
   saveRequester(req: RequesterMaster): RequesterMaster {
+    // Garantir integridade do vínculo se linkedUserId foi informado
+    if (req.linkedUserId) {
+      const user = this.adminUsers.find((u) => u.id === req.linkedUserId)
+      if (user) {
+        req.linkedUserName = user.name
+        req.linkedUserEmail = user.email
+        req.linkedUserRole = `${user.role} (${user.accessLevel})`
+        // Atualiza o vínculo recíproco no usuário
+        user.linkedRequesterId = req.id
+      }
+    }
+
     const idx = this.requesters.findIndex((r) => r.id === req.id)
     if (idx >= 0) {
-      this.requesters[idx] = req
+      this.requesters[idx] = { ...this.requesters[idx], ...req }
     } else {
       this.requesters.push(req)
     }
@@ -336,8 +371,38 @@ class MasterDataStore {
   }
 
   deleteRequester(id: string): void {
+    const target = this.requesters.find((r) => r.id === id)
+    if (target?.linkedUserId) {
+      const user = this.adminUsers.find((u) => u.id === target.linkedUserId)
+      if (user && user.linkedRequesterId === id) {
+        delete user.linkedRequesterId
+      }
+    }
     this.requesters = this.requesters.filter((r) => r.id !== id)
     this.notify()
+  }
+
+  /**
+   * Atualiza o estado de convite de um solicitante (pendente -> convidado -> ativo)
+   */
+  markInvitationSent(requesterId: string, token: string): RequesterMaster | undefined {
+    const idx = this.requesters.findIndex((r) => r.id === requesterId)
+    if (idx >= 0) {
+      const current = this.requesters[idx]
+      const now = new Date().toISOString().replace('T', ' ').substring(0, 16)
+      const updated: RequesterMaster = {
+        ...current,
+        status: current.status === 'ativo' ? 'ativo' : 'convidado',
+        invitationToken: token,
+        invitationLastSentAt: now,
+        invitationSentAt: current.invitationSentAt || now,
+        invitationCount: (current.invitationCount || 0) + 1,
+      }
+      this.requesters[idx] = updated
+      this.notify()
+      return updated
+    }
+    return undefined
   }
 
   // --- TIPOS DE SERVIÇO ---

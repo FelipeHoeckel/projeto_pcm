@@ -15,7 +15,10 @@ import {
 import { PageHeader } from '@/components/common/PageHeader'
 import { Chip } from '@/components/common/Chip'
 import { MOCK_REPORTS, MOCK_INDICATORS } from '@/data/mockData'
+import { masterDataStore } from '@/data/masterDataStore'
+import { RequesterStatusBadge } from '@/components/common/RequesterStatusBadge'
 import { useToast } from '@/hooks/use-toast'
+import { Users, UserCheck, Shield } from 'lucide-react'
 
 export default function Relatorios() {
   const { toast } = useToast()
@@ -186,6 +189,58 @@ export default function Relatorios() {
                 </button>
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* Audit & Requester Reference Section for Reports */}
+        <div className="space-y-3 pt-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="font-condensed text-sm font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
+                <Users size={15} className="text-[#E63946]" />
+                Volume de Chamados por Solicitante & Vínculo de Usuário
+              </h3>
+              <p className="text-xs text-muted-foreground font-sans">
+                Rastreamento analítico de solicitações para emissão de relatórios de produtividade
+              </p>
+            </div>
+            <a
+              href="/cadastros?tab=solicitantes"
+              className="text-xs text-[#E63946] font-semibold hover:underline font-condensed uppercase tracking-wider hidden sm:inline"
+            >
+              Gerenciar Solicitantes →
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {masterDataStore
+              .getRequesters()
+              .slice(0, 4)
+              .map((req, idx) => (
+                <div
+                  key={req.id}
+                  className="p-3.5 rounded-lg border border-border bg-background/50 flex flex-col justify-between gap-2"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-mono font-bold text-[#E63946] text-xs">{req.code}</span>
+                    <RequesterStatusBadge status={req.status} showIcon={false} />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-foreground text-xs">{req.name}</div>
+                    <div className="text-[11px] text-muted-foreground">{req.sectorName}</div>
+                    {req.linkedUserName && (
+                      <div className="text-[10px] text-muted-foreground flex items-center gap-1 mt-1 font-mono">
+                        <Shield size={10} className="text-[#3DD68C]" />
+                        <span>{req.linkedUserName}</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="pt-1.5 border-t border-border flex items-center justify-between text-[10px] text-muted-foreground font-mono">
+                    <span>OSs Abertas</span>
+                    <strong className="text-foreground">{[8, 5, 12, 3][idx % 4]} chamados</strong>
+                  </div>
+                </div>
+              ))}
           </div>
         </div>
 

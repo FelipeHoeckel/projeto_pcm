@@ -279,6 +279,22 @@ export interface LocationMaster {
   status: 'Ativo' | 'Inativo'
 }
 
+export type RequesterStatus = 'pendente' | 'convidado' | 'ativo' | 'inativo' | 'Ativo' | 'Inativo'
+
+export interface AdminUser {
+  id: string
+  name: string
+  email: string
+  initials: string
+  role: 'Administrador' | 'PCM' | 'Supervisor' | 'Operador' | 'Solicitante'
+  accessLevel: 'Master' | 'Operação' | 'Gestão' | 'Consulta'
+  department: string
+  shift: 'Turno A' | 'Turno B' | 'Turno C' | 'Administrativo' | 'Geral'
+  status: 'Ativo' | 'Inativo'
+  linkedRequesterId?: string
+  avatarColor?: string
+}
+
 export interface RequesterMaster {
   id: string
   code: string
@@ -289,7 +305,18 @@ export interface RequesterMaster {
   sectorName: string
   role: string
   shift: 'Turno A' | 'Turno B' | 'Turno C' | 'Administrativo' | 'Geral'
-  status: 'Ativo' | 'Inativo'
+  status: RequesterStatus
+  // Vínculo explícito ao ecossistema de usuários administrativos
+  linkedUserId?: string
+  linkedUserName?: string
+  linkedUserEmail?: string
+  linkedUserRole?: string
+  // Rastreamento do ciclo de convite por e-mail
+  invitationSentAt?: string
+  invitationLastSentAt?: string
+  invitationCount?: number
+  invitationToken?: string
+  accessCompletedAt?: string
 }
 
 export interface ServiceTypeMaster {
@@ -1784,7 +1811,75 @@ export const MOCK_LOCATIONS_MASTER: LocationMaster[] = [
   },
 ]
 
-// 3. Solicitantes Mestres
+// Usuários Administrativos e Operadores do Sistema Dicorpo
+export const MOCK_ADMIN_USERS: AdminUser[] = [
+  {
+    id: 'usr-admin',
+    name: 'Administrador Geral Dicorpo',
+    email: 'admin@dicorpo.ind.br',
+    initials: 'AD',
+    role: 'Administrador',
+    accessLevel: 'Master',
+    department: 'Diretoria / PCM Central',
+    shift: 'Administrativo',
+    status: 'Ativo',
+    avatarColor: '#E63946',
+  },
+  {
+    id: 'usr-op',
+    name: 'Operador Dicorpo',
+    email: 'operador@dicorpo.ind.br',
+    initials: 'OP',
+    role: 'Operador',
+    accessLevel: 'Operação',
+    department: 'Chão de Fábrica / Linha 1',
+    shift: 'Turno A',
+    status: 'Ativo',
+    linkedRequesterId: 'req-1',
+    avatarColor: '#3DD68C',
+  },
+  {
+    id: 'usr-pcm',
+    name: 'Planejador PCM Dicorpo',
+    email: 'pcm@dicorpo.ind.br',
+    initials: 'PC',
+    role: 'PCM',
+    accessLevel: 'Gestão',
+    department: 'Engenharia de Manutenção',
+    shift: 'Turno A',
+    status: 'Ativo',
+    linkedRequesterId: 'req-7',
+    avatarColor: '#4DA3FF',
+  },
+  {
+    id: 'usr-sup-usi',
+    name: 'Lucas Silva',
+    email: 'lucas.silva@dicorpo.ind.br',
+    initials: 'LS',
+    role: 'Operador',
+    accessLevel: 'Operação',
+    department: 'Usinagem Pesada',
+    shift: 'Turno A',
+    status: 'Ativo',
+    linkedRequesterId: 'req-2',
+    avatarColor: '#A371F7',
+  },
+  {
+    id: 'usr-eng-proc',
+    name: 'Juliana Costa',
+    email: 'juliana.costa@dicorpo.ind.br',
+    initials: 'JC',
+    role: 'Supervisor',
+    accessLevel: 'Gestão',
+    department: 'Engenharia de Processos',
+    shift: 'Administrativo',
+    status: 'Ativo',
+    linkedRequesterId: 'req-4',
+    avatarColor: '#FFB020',
+  },
+]
+
+// 3. Solicitantes Mestres (Vinculados ao ecossistema de usuários administrativos)
 export const MOCK_REQUESTERS_MASTER: RequesterMaster[] = [
   {
     id: 'req-1',
@@ -1796,7 +1891,15 @@ export const MOCK_REQUESTERS_MASTER: RequesterMaster[] = [
     sectorName: 'Estamparia A',
     role: 'Operador Líder / Produção',
     shift: 'Turno A',
-    status: 'Ativo',
+    status: 'ativo',
+    linkedUserId: 'usr-op',
+    linkedUserName: 'Operador Dicorpo',
+    linkedUserEmail: 'operador@dicorpo.ind.br',
+    linkedUserRole: 'Operador (Turno A)',
+    invitationSentAt: '2024-08-15 08:30',
+    invitationLastSentAt: '2024-08-15 08:30',
+    invitationCount: 1,
+    accessCompletedAt: '2024-08-15 09:10',
   },
   {
     id: 'req-2',
@@ -1808,7 +1911,15 @@ export const MOCK_REQUESTERS_MASTER: RequesterMaster[] = [
     sectorName: 'Usinagem Pesada',
     role: 'Operador Especialista CNC',
     shift: 'Turno A',
-    status: 'Ativo',
+    status: 'ativo',
+    linkedUserId: 'usr-sup-usi',
+    linkedUserName: 'Lucas Silva (Usinagem)',
+    linkedUserEmail: 'lucas.silva@dicorpo.ind.br',
+    linkedUserRole: 'Operador',
+    invitationSentAt: '2024-08-20 09:00',
+    invitationLastSentAt: '2024-08-20 09:00',
+    invitationCount: 1,
+    accessCompletedAt: '2024-08-20 09:40',
   },
   {
     id: 'req-3',
@@ -1820,7 +1931,15 @@ export const MOCK_REQUESTERS_MASTER: RequesterMaster[] = [
     sectorName: 'Utilidades',
     role: 'Supervisor de Manutenção & Utilidades',
     shift: 'Turno A',
-    status: 'Ativo',
+    status: 'convidado',
+    linkedUserId: 'usr-admin',
+    linkedUserName: 'Administrador Geral Dicorpo',
+    linkedUserEmail: 'admin@dicorpo.ind.br',
+    linkedUserRole: 'Administrador Master',
+    invitationSentAt: '2024-09-02 14:15',
+    invitationLastSentAt: '2024-09-02 14:15',
+    invitationCount: 1,
+    invitationToken: 'INV-ROBSON-7841',
   },
   {
     id: 'req-4',
@@ -1832,7 +1951,15 @@ export const MOCK_REQUESTERS_MASTER: RequesterMaster[] = [
     sectorName: 'Injeção Plástica',
     role: 'Engenheira de Processos',
     shift: 'Administrativo',
-    status: 'Ativo',
+    status: 'ativo',
+    linkedUserId: 'usr-eng-proc',
+    linkedUserName: 'Juliana Costa (Processos)',
+    linkedUserEmail: 'juliana.costa@dicorpo.ind.br',
+    linkedUserRole: 'Supervisor / Gestão',
+    invitationSentAt: '2024-08-18 11:00',
+    invitationLastSentAt: '2024-08-18 11:00',
+    invitationCount: 1,
+    accessCompletedAt: '2024-08-18 11:25',
   },
   {
     id: 'req-5',
@@ -1844,7 +1971,12 @@ export const MOCK_REQUESTERS_MASTER: RequesterMaster[] = [
     sectorName: 'Almoxarifado Geral',
     role: 'Operador de Logística & Elevação',
     shift: 'Turno B',
-    status: 'Ativo',
+    status: 'pendente',
+    linkedUserId: 'usr-op',
+    linkedUserName: 'Operador Dicorpo (Supervisor)',
+    linkedUserEmail: 'operador@dicorpo.ind.br',
+    linkedUserRole: 'Operação',
+    invitationCount: 0,
   },
   {
     id: 'req-6',
@@ -1856,7 +1988,15 @@ export const MOCK_REQUESTERS_MASTER: RequesterMaster[] = [
     sectorName: 'Utilidades',
     role: 'Eletrotécnico Especialista PCM',
     shift: 'Turno A',
-    status: 'Ativo',
+    status: 'ativo',
+    linkedUserId: 'usr-pcm',
+    linkedUserName: 'Planejador PCM Dicorpo',
+    linkedUserEmail: 'pcm@dicorpo.ind.br',
+    linkedUserRole: 'PCM / Gestão',
+    invitationSentAt: '2024-08-10 07:30',
+    invitationLastSentAt: '2024-08-10 07:30',
+    invitationCount: 1,
+    accessCompletedAt: '2024-08-10 08:00',
   },
   {
     id: 'req-7',
@@ -1868,7 +2008,15 @@ export const MOCK_REQUESTERS_MASTER: RequesterMaster[] = [
     sectorName: 'Estamparia A',
     role: 'Mecânico Sênior / Supervisor PCM',
     shift: 'Turno A',
-    status: 'Ativo',
+    status: 'ativo',
+    linkedUserId: 'usr-admin',
+    linkedUserName: 'Administrador Geral Dicorpo',
+    linkedUserEmail: 'admin@dicorpo.ind.br',
+    linkedUserRole: 'Administrador Master',
+    invitationSentAt: '2024-08-01 08:00',
+    invitationLastSentAt: '2024-08-01 08:00',
+    invitationCount: 1,
+    accessCompletedAt: '2024-08-01 08:15',
   },
   {
     id: 'req-8',
@@ -1880,7 +2028,15 @@ export const MOCK_REQUESTERS_MASTER: RequesterMaster[] = [
     sectorName: 'Usinagem Pesada',
     role: 'Técnico Mecatrônico & Preditiva',
     shift: 'Turno B',
-    status: 'Ativo',
+    status: 'inativo',
+    linkedUserId: 'usr-pcm',
+    linkedUserName: 'Planejador PCM Dicorpo',
+    linkedUserEmail: 'pcm@dicorpo.ind.br',
+    linkedUserRole: 'PCM / Gestão',
+    invitationSentAt: '2024-07-15 10:00',
+    invitationLastSentAt: '2024-07-15 10:00',
+    invitationCount: 1,
+    accessCompletedAt: '2024-07-15 10:30',
   },
 ]
 

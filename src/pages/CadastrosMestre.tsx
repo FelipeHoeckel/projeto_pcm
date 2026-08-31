@@ -53,6 +53,9 @@ import {
 import { SectorModal } from '@/components/cadastros/SectorModal'
 import { LocationModal } from '@/components/cadastros/LocationModal'
 import { RequesterModal } from '@/components/cadastros/RequesterModal'
+import { RequesterStatusBadge } from '@/components/common/RequesterStatusBadge'
+import { sendRequesterInvitationEmail } from '@/data/emailService'
+import { Mail, Send, RotateCw, UserCheck, Shield } from 'lucide-react'
 import { ServiceTypeModal } from '@/components/cadastros/ServiceTypeModal'
 import { MachineModelModal } from '@/components/cadastros/MachineModelModal'
 import { AssetModal } from '@/components/cadastros/AssetModal'
@@ -239,7 +242,7 @@ export default function CadastrosMestre() {
     masterDataStore.saveRequester(req)
     toast({
       title: 'Solicitante salvo com sucesso!',
-      description: `${req.name} (${req.role}) registrado.`,
+      description: `${req.name} (${req.role}) registrado no ecossistema Dicorpo.`,
     })
     setRequesterModalOpen(false)
   }
@@ -247,6 +250,52 @@ export default function CadastrosMestre() {
   const handleDeleteRequester = (id: string) => {
     masterDataStore.deleteRequester(id)
     toast({ title: 'Solicitante removido' })
+  }
+
+  // Ação rápida de envio / reenvio de convite por e-mail a partir da listagem
+  const handleSendInviteFromList = async (req: RequesterMaster) => {
+    if (!req.email || !req.email.includes('@')) {
+      toast({
+        title: 'E-mail não cadastrado',
+        description: `Edite o cadastro de ${req.name} para informar um e-mail corporativo antes de enviar o convite.`,
+        variant: 'destructive',
+      })
+      setRequesterToEdit(req)
+      setRequesterModalOpen(true)
+      return
+    }
+
+    try {
+      const result = await sendRequesterInvitationEmail({
+        requesterId: req.id,
+        requesterName: req.name,
+        email: req.email,
+        role: req.role,
+        sectorName: req.sectorName,
+        linkedUserId: req.linkedUserId,
+        inviterName: req.linkedUserName || 'Administrador Geral',
+      })
+
+      if (result.success) {
+        masterDataStore.markInvitationSent(req.id, result.invitationCode)
+        toast({
+          title: 'Convite Enviado com Sucesso',
+          description: `E-mail enviado para ${req.email}. O solicitante foi avisado para concluir o acesso à plataforma.`,
+        })
+      } else {
+        toast({
+          title: 'Falha no envio',
+          description: result.message,
+          variant: 'destructive',
+        })
+      }
+    } catch {
+      toast({
+        title: 'Erro de comunicação',
+        description: 'Não foi possível disparar o convite por e-mail.',
+        variant: 'destructive',
+      })
+    }
   }
 
   const handleSaveServiceType = (st: ServiceTypeMaster) => {
@@ -1258,58 +1307,158 @@ export default function CadastrosMestre() {
         )}
 
         {/* =========================================================================
-            TAB 9: SOLICITANTES
+            TAB 9: SOLICITANTES (VINCULADOS A USUÁRIOS COM GESTÃO DE CONVITE)
            ========================================================================= */}
         {activeTab === 'solicitantes' && (
-          <div className="overflow-x-auto bg-card border border-border rounded-xl">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-muted/40 font-condensed uppercase text-muted-foreground text-[11px] border-b border-border">
-                <tr>
-                  <th className="p-3">Matrícula</th>
-                  <th className="p-3">Nome Completo</th>
-                  <th className="p-3">Cargo / Função</th>
-                  <th className="p-3">Setor</th>
-                  <th className="p-3">Contato / Ramal</th>
-                  <th className="p-3 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredRequesters.map((req) => (
-                  <tr key={req.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="p-3 font-mono font-bold text-[#E63946]">{req.code}</td>
-                    <td className="p-3 font-semibold text-foreground">{req.name}</td>
-                    <td className="p-3 text-muted-foreground">{req.role}</td>
-                    <td className="p-3 text-muted-foreground">{req.sectorName}</td>
-                    <td className="p-3 font-mono text-muted-foreground">
-                      {req.phone || req.email}
-                    </td>
-                    <td className="p-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRequesterToEdit(req)
-                            setRequesterModalOpen(true)
-                          }}
-                          className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded"
-                          title="Editar"
-                        >
-                          <Edit size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteRequester(req.id)}
-                          className="p-1.5 text-muted-foreground hover:text-[#E63946] hover:bg-muted rounded"
-                          title="Excluir"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
+          <div className="space-y-4 animate-in fade-in">
+            {/* Context bar Solicitantes */}
+            <div className="bg-card border border-border rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-condensed text-base font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
+                  <Users size={18} className="text-[#E63946]" />
+                  Solicitantes Vinculados ao Ecossistema de Usuários ({filteredRequesters.length})
+                </h3>
+                <p className="text-xs text-muted-foreground font-sans">
+                  Solicitantes conectados aos perfis administrativos Dicorpo com controle de status
+                  (pendente, convidado, ativo, inativo) e disparo de convite por e-mail
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate('/administracao')}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-secondary hover:bg-muted text-secondary-foreground border border-border text-xs font-condensed font-bold uppercase tracking-wider"
+                >
+                  <Shield size={13} className="text-[#E63946]" />
+                  Ver Perfis de Administração
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRequesterToEdit(null)
+                    setRequesterModalOpen(true)
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider shadow-sm"
+                >
+                  <Plus size={14} /> Novo Solicitante
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto bg-card border border-border rounded-xl">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-muted/40 font-condensed uppercase text-muted-foreground text-[11px] border-b border-border">
+                  <tr>
+                    <th className="p-3">Matrícula</th>
+                    <th className="p-3">Solicitante & Cargo</th>
+                    <th className="p-3">Setor & Turno</th>
+                    <th className="p-3">Usuário Administrativo Vinculado</th>
+                    <th className="p-3 text-center">Status do Acesso</th>
+                    <th className="p-3 text-center">Convite por E-mail</th>
+                    <th className="p-3 text-right">Ações</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredRequesters.map((req) => (
+                    <tr key={req.id} className="hover:bg-muted/30 transition-colors">
+                      <td className="p-3 font-mono font-bold text-[#E63946]">{req.code}</td>
+                      <td className="p-3">
+                        <strong className="text-foreground block">{req.name}</strong>
+                        <span className="text-[11px] text-muted-foreground">{req.role}</span>
+                        {req.email && (
+                          <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                            {req.email}
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-3">
+                        <span className="block font-medium text-foreground">{req.sectorName}</span>
+                        <span className="text-[10px] font-condensed uppercase px-1.5 py-0.2 rounded bg-muted text-muted-foreground">
+                          {req.shift}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        {req.linkedUserName ? (
+                          <div className="space-y-0.5">
+                            <div className="font-semibold text-foreground flex items-center gap-1">
+                              <Shield size={11} className="text-[#3DD68C]" />
+                              <span>{req.linkedUserName}</span>
+                            </div>
+                            <div className="text-[10px] text-muted-foreground font-mono">
+                              {req.linkedUserEmail || 'admin@dicorpo.ind.br'}
+                            </div>
+                            {req.linkedUserRole && (
+                              <div className="text-[10px] text-[#3DD68C] font-semibold">
+                                {req.linkedUserRole}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground italic">Pendente de vínculo</span>
+                        )}
+                      </td>
+                      <td className="p-3 text-center">
+                        <RequesterStatusBadge status={req.status} />
+                      </td>
+                      <td className="p-3 text-center">
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          {req.status === 'pendente' ? (
+                            <button
+                              type="button"
+                              onClick={() => handleSendInviteFromList(req)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FFB020]/15 text-[#FFB020] hover:bg-[#FFB020]/25 border border-[#FFB020]/30 text-[10px] font-condensed font-bold uppercase tracking-wider"
+                              title="Enviar convite por e-mail para concluir acesso"
+                            >
+                              <Send size={11} />
+                              Enviar Convite
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleSendInviteFromList(req)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#4DA3FF]/15 text-[#4DA3FF] hover:bg-[#4DA3FF]/25 border border-[#4DA3FF]/30 text-[10px] font-condensed font-bold uppercase tracking-wider"
+                              title="Reenviar e-mail de convite de acesso"
+                            >
+                              <RotateCw size={11} />
+                              Reenviar Convite
+                            </button>
+                          )}
+                          {req.invitationLastSentAt && (
+                            <span className="text-[9px] text-muted-foreground font-mono">
+                              Último: {req.invitationLastSentAt.slice(0, 10)}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="p-3 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRequesterToEdit(req)
+                              setRequesterModalOpen(true)
+                            }}
+                            className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded"
+                            title="Editar Solicitante"
+                          >
+                            <Edit size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRequester(req.id)}
+                            className="p-1.5 text-muted-foreground hover:text-[#E63946] hover:bg-muted rounded"
+                            title="Excluir Solicitante"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 

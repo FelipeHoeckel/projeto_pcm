@@ -257,11 +257,11 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
     badge: fc.code,
   }))
 
-  // 5. Requester Options
+  // 5. Requester Options (Com indicação de status e vínculo de usuário)
   const requesterOptions: SearchableOption[] = requesters.map((req) => ({
     value: `${req.name} (${req.role})`,
     label: req.name,
-    sublabel: `${req.role} • Setor ${req.sectorName} • ${req.phone || req.email || ''}`,
+    sublabel: `${req.role} • Setor ${req.sectorName}${req.linkedUserName ? ` • Usuário: ${req.linkedUserName}` : ''} • [${req.status.toUpperCase()}]`,
     badge: req.code,
   }))
 
