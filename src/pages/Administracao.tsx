@@ -283,7 +283,7 @@ export default function Administracao() {
             </h3>
             <div className="p-4 rounded-lg bg-muted/40 border border-border text-xs space-y-2 font-mono">
               <div className="text-[#3DD68C]">
-                ● [04/09 08:30:12] Shell PCM Dicorpo iniciado com 9 módulos ativos.
+                ● [04/09 08:30:12] Shell PCM Dicorpo iniciado com 8 módulos ativos.
               </div>
               <div className="text-muted-foreground">
                 ● [04/09 08:00:00] Início do Turno A — Operador autenticado.

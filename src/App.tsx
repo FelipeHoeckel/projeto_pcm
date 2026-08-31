@@ -6,17 +6,16 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { ThemeProvider } from '@/context/ThemeContext'
 import Layout from '@/components/Layout'
 
-// 9 Core Module Route Pages
+// 8 Core Module Route Pages
 import Index from '@/pages/Index' // 1. Dashboard
-import ChamadosOS from '@/pages/ChamadosOS' // 2. Chamados / OS
+import ChamadosOS from '@/pages/ChamadosOS' // 2. Chamados / OS (unifica Serviços de Terceiros)
 import DetalheOS from '@/pages/DetalheOS' // 2.1 Detalhe de OS
 import Calendario from '@/pages/Calendario' // 3. Calendário
 import Estoque from '@/pages/Estoque' // 4. Estoque
-import Terceirizados from '@/pages/Terceirizados' // 5. Terceirizados
-import Preventivas from '@/pages/Preventivas' // 6. Preventivas
-import QrCode from '@/pages/QrCode' // 7. QR Code
-import Relatorios from '@/pages/Relatorios' // 8. Relatórios
-import Administracao from '@/pages/Administracao' // 9. Administração
+import Preventivas from '@/pages/Preventivas' // 5. Preventivas
+import QrCode from '@/pages/QrCode' // 6. QR Code
+import Relatorios from '@/pages/Relatorios' // 7. Relatórios
+import Administracao from '@/pages/Administracao' // 8. Administração
 
 // Secondary / Alias Pages & Fallbacks
 import Equipamentos from '@/pages/Equipamentos'
@@ -50,8 +49,11 @@ const App = () => (
             <Route path="/estoque" element={<Estoque />} />
             <Route path="/almoxarifado" element={<Navigate to="/estoque" replace />} />
 
-            {/* 5. Terceirizados */}
-            <Route path="/terceirizados" element={<Terceirizados />} />
+            {/* 5. Redirecionamento de Terceirizados para OS filtrada */}
+            <Route
+              path="/terceirizados"
+              element={<Navigate to="/chamados-os?type=terceiros" replace />}
+            />
 
             {/* 6. Preventivas */}
             <Route path="/preventivas" element={<Preventivas />} />

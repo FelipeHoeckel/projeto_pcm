@@ -14,6 +14,9 @@ import {
   UserCheck,
   AlertCircle,
   FileCheck,
+  Building2,
+  CalendarDays,
+  ShieldCheck,
 } from 'lucide-react'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -55,6 +58,7 @@ export default function DetalheOS() {
 
   const isCritical = order.priority === 'Crítica' || order.isCritical
   const isOverdue = order.isOverdue
+  const isThirdParty = order.type === 'Serviço de Terceiros' || Boolean(order.thirdPartyDetails)
 
   // Status transition handler
   const handleStatusChange = (newStatus: OSStatus) => {
@@ -135,16 +139,69 @@ export default function DetalheOS() {
           !isCritical && !isOverdue && 'border-border',
         )}
       >
+        {/* Third Party Highlight Notice Banner if applicable */}
+        {isThirdParty && (
+          <div className="p-3.5 rounded-lg bg-[#FFB020]/10 border border-[#FFB020]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-[#FFB020]/20 text-[#FFB020] flex items-center justify-center flex-shrink-0 font-bold">
+                <Building2 size={16} />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-condensed font-bold uppercase tracking-wider text-[#FFB020]">
+                    Atendimento Externo • Serviço de Terceiros
+                  </span>
+                  {order.thirdPartyDetails?.contractNumber && (
+                    <span className="font-mono text-[10px] text-muted-foreground px-1.5 py-0.2 rounded bg-background border border-border">
+                      {order.thirdPartyDetails.contractNumber}
+                    </span>
+                  )}
+                </div>
+                <p className="text-muted-foreground text-[11px] font-sans mt-0.5">
+                  Prestador:{' '}
+                  <strong className="text-foreground">
+                    {order.thirdPartyDetails?.company || 'Empresa Externa'}
+                  </strong>{' '}
+                  • Técnico:{' '}
+                  <span className="text-foreground font-medium">
+                    {order.thirdPartyDetails?.externalTechnician || 'Técnico Especialista'}
+                  </span>{' '}
+                  • Acompanhamento interno:{' '}
+                  <span className="text-foreground">
+                    {order.thirdPartyDetails?.internalResponsible || 'Equipe PCM'}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-shrink-0 self-start sm:self-center">
+              <span className="text-[10px] font-condensed font-bold uppercase px-2 py-0.5 rounded bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/30">
+                Atendimento Unificado na OS
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Main Header with Actions */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border/70">
           <div className="flex items-start gap-3.5">
             <div
               className={cn(
                 'w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 text-white shadow-md',
-                isCritical ? 'bg-[#E63946] shadow-[#E63946]/30 animate-pulse' : 'bg-[#1D2128]',
+                isCritical
+                  ? 'bg-[#E63946] shadow-[#E63946]/30 animate-pulse'
+                  : isThirdParty
+                    ? 'bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/30'
+                    : 'bg-[#1D2128]',
               )}
             >
-              {isCritical ? <Flame size={24} /> : <Wrench size={24} className="text-[#E63946]" />}
+              {isCritical ? (
+                <Flame size={24} />
+              ) : isThirdParty ? (
+                <Building2 size={24} className="text-[#FFB020]" />
+              ) : (
+                <Wrench size={24} className="text-[#E63946]" />
+              )}
             </div>
 
             <div>
@@ -154,6 +211,12 @@ export default function DetalheOS() {
                 </h1>
                 <PriorityBadge priority={order.priority} />
                 <StatusBadge status={order.status} />
+                {isThirdParty && (
+                  <span className="px-2 py-0.5 rounded bg-[#FFB020]/15 text-[#FFB020] border border-[#FFB020]/30 text-[10px] font-condensed font-bold uppercase tracking-wider flex items-center gap-1">
+                    <Building2 size={11} />
+                    Terceiros
+                  </span>
+                )}
                 {isOverdue && (
                   <span className="px-2 py-0.5 rounded bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/40 text-[10px] font-condensed font-bold uppercase tracking-wider flex items-center gap-1">
                     <AlertTriangle size={11} />
@@ -241,7 +304,10 @@ export default function DetalheOS() {
               TÉCNICO RESPONSÁVEL
             </span>
             <strong className="text-foreground">
-              {order.technician || 'Pendente de atribuição'}
+              {order.technician ||
+                (isThirdParty
+                  ? `${order.thirdPartyDetails?.externalTechnician} (${order.thirdPartyDetails?.company})`
+                  : 'Pendente de atribuição')}
             </strong>
           </div>
           <div>

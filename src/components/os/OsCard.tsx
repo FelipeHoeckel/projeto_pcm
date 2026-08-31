@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Paperclip,
   Package,
+  Building2,
 } from 'lucide-react'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -42,6 +43,7 @@ export const OsCard: React.FC<OsCardProps> = ({
 
   const isCritical = order.priority === 'Crítica' || order.isCritical
   const isOverdue = order.isOverdue
+  const isThirdParty = order.type === 'Serviço de Terceiros' || Boolean(order.thirdPartyDetails)
 
   return (
     <div
@@ -82,6 +84,12 @@ export const OsCard: React.FC<OsCardProps> = ({
               Atrasada
             </span>
           )}
+          {isThirdParty && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FFB020]/15 text-[#FFB020] border border-[#FFB020]/30 text-[10px] font-condensed font-bold uppercase tracking-wider">
+              <Building2 size={10} />
+              Terceiros
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -116,12 +124,25 @@ export const OsCard: React.FC<OsCardProps> = ({
       {/* Footer Info: Responsible, Badges count, Time / Due */}
       <div className="pt-2.5 border-t border-border/50 flex items-center justify-between gap-2 text-[11px] text-muted-foreground font-sans">
         <div className="flex items-center gap-1.5 min-w-0 truncate">
-          <User size={12} className="text-muted-foreground/70 flex-shrink-0" />
+          {isThirdParty ? (
+            <Building2 size={12} className="text-[#FFB020] flex-shrink-0" />
+          ) : (
+            <User size={12} className="text-muted-foreground/70 flex-shrink-0" />
+          )}
           <span className="truncate">
             {order.technician ? (
-              <strong className="text-foreground/90 font-medium">{order.technician}</strong>
+              <strong
+                className={cn(
+                  'font-medium',
+                  isThirdParty ? 'text-[#FFB020]' : 'text-foreground/90',
+                )}
+              >
+                {order.technician}
+              </strong>
             ) : (
-              <span className="italic text-muted-foreground/80">Sem responsável</span>
+              <span className="italic text-muted-foreground/80">
+                {isThirdParty ? 'Prestador externo' : 'Sem responsável'}
+              </span>
             )}
           </span>
         </div>

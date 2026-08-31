@@ -18,6 +18,7 @@ import {
   Hourglass,
   CheckCircle2,
   AlertCircle,
+  Building2,
 } from 'lucide-react'
 import { PageHeader } from '@/components/common/PageHeader'
 import { OsKanbanColumn } from '@/components/os/OsKanbanColumn'
@@ -45,10 +46,18 @@ export default function ChamadosOS() {
     searchParams.get('filter') === 'critical' ? 'Crítica' : 'all',
   )
   const [statusFilter, setStatusFilter] = useState<string>(searchParams.get('status') || 'all')
+  const [typeFilter, setTypeFilter] = useState<string>(
+    searchParams.get('type') === 'terceiros'
+      ? 'Serviço de Terceiros'
+      : searchParams.get('type') || 'all',
+  )
   const [sectorFilter, setSectorFilter] = useState<string>('all')
   const [onlyOverdue, setOnlyOverdue] = useState<boolean>(false)
   const [onlyCritical, setOnlyCritical] = useState<boolean>(
     searchParams.get('filter') === 'critical',
+  )
+  const [onlyThirdParty, setOnlyThirdParty] = useState<boolean>(
+    searchParams.get('type') === 'terceiros',
   )
 
   // Sorting
@@ -70,13 +79,20 @@ export default function ChamadosOS() {
       // Search term
       if (searchTerm.trim()) {
         const query = searchTerm.toLowerCase()
+        const companyName = order.thirdPartyDetails?.company?.toLowerCase() || ''
+        const extTech = order.thirdPartyDetails?.externalTechnician?.toLowerCase() || ''
+        const reason = order.thirdPartyDetails?.visitReason?.toLowerCase() || ''
+
         const matchesQuery =
           order.code.toLowerCase().includes(query) ||
           order.equipment.toLowerCase().includes(query) ||
           order.equipmentCode.toLowerCase().includes(query) ||
           order.sector.toLowerCase().includes(query) ||
           order.description.toLowerCase().includes(query) ||
-          (order.technician && order.technician.toLowerCase().includes(query))
+          (order.technician && order.technician.toLowerCase().includes(query)) ||
+          companyName.includes(query) ||
+          extTech.includes(query) ||
+          reason.includes(query)
 
         if (!matchesQuery) return false
       }
@@ -91,6 +107,11 @@ export default function ChamadosOS() {
         const normalized = statusFilter.toLowerCase().replace(/\s+/g, '')
         const orderStatusNorm = order.status.toLowerCase().replace(/\s+/g, '')
         if (!orderStatusNorm.includes(normalized)) return false
+      }
+
+      // Type
+      if (typeFilter !== 'all' && order.type !== typeFilter) {
+        return false
       }
 
       // Sector
@@ -108,9 +129,27 @@ export default function ChamadosOS() {
         return false
       }
 
+      // Only Third Party
+      if (
+        onlyThirdParty &&
+        !(order.type === 'Serviço de Terceiros' || Boolean(order.thirdPartyDetails))
+      ) {
+        return false
+      }
+
       return true
     })
-  }, [orders, searchTerm, priorityFilter, statusFilter, sectorFilter, onlyOverdue, onlyCritical])
+  }, [
+    orders,
+    searchTerm,
+    priorityFilter,
+    statusFilter,
+    typeFilter,
+    sectorFilter,
+    onlyOverdue,
+    onlyCritical,
+    onlyThirdParty,
+  ])
 
   // Sort logic for list view
   const sortedOrders = useMemo(() => {
@@ -130,6 +169,9 @@ export default function ChamadosOS() {
   const totalCount = orders.length
   const criticalTotal = orders.filter((o) => o.priority === 'Crítica' || o.isCritical).length
   const overdueTotal = orders.filter((o) => o.isOverdue).length
+  const thirdPartyTotal = orders.filter(
+    (o) => o.type === 'Serviço de Terceiros' || Boolean(o.thirdPartyDetails),
+  ).length
 
   // Handlers
   const handleCreateOrder = (newOrder: WorkOrder) => {
@@ -145,9 +187,11 @@ export default function ChamadosOS() {
     setSearchTerm('')
     setPriorityFilter('all')
     setStatusFilter('all')
+    setTypeFilter('all')
     setSectorFilter('all')
     setOnlyOverdue(false)
     setOnlyCritical(false)
+    setOnlyThirdParty(false)
     setSearchParams({})
   }
 
@@ -218,67 +262,82 @@ export default function ChamadosOS() {
         }
       />
 
-      {/* 2. Global Alert Strip (Críticas e Atrasos) */}
-      {(criticalTotal > 0 || overdueTotal > 0) && (
-        <div className="p-3 sm:p-4 rounded-[10px] bg-card border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="font-condensed font-bold uppercase tracking-wider text-muted-foreground">
-              Monitor de Risco:
-            </span>
-            {criticalTotal > 0 && (
-              <button
-                type="button"
-                onClick={() => setOnlyCritical(!onlyCritical)}
-                className={cn(
-                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-condensed font-bold uppercase transition-all',
-                  onlyCritical
-                    ? 'bg-[#E63946] text-white'
-                    : 'bg-[#E63946]/15 text-[#FF5A67] border border-[#E63946]/30 hover:bg-[#E63946]/25',
-                )}
-              >
-                <Flame size={12} />
-                {criticalTotal} OS Crítica{criticalTotal > 1 ? 's' : ''}
-              </button>
-            )}
-            {overdueTotal > 0 && (
-              <button
-                type="button"
-                onClick={() => setOnlyOverdue(!onlyOverdue)}
-                className={cn(
-                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-condensed font-bold uppercase transition-all',
-                  onlyOverdue
-                    ? 'bg-[#FFB020] text-black'
-                    : 'bg-[#FFB020]/15 text-[#FFB020] border border-[#FFB020]/30 hover:bg-[#FFB020]/25',
-                )}
-              >
-                <AlertTriangle size={12} />
-                {overdueTotal} Atrasada{overdueTotal > 1 ? 's' : ''}
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 text-muted-foreground font-sans text-[11px]">
-            <span>
-              Exibindo {filteredOrders.length} de {totalCount} OS
-            </span>
-            {(searchTerm ||
-              priorityFilter !== 'all' ||
-              statusFilter !== 'all' ||
-              sectorFilter !== 'all' ||
-              onlyOverdue ||
-              onlyCritical) && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="text-[#E63946] hover:underline flex items-center gap-1 font-semibold ml-2"
-              >
-                <RotateCcw size={12} />
-                Limpar filtros
-              </button>
-            )}
-          </div>
+      {/* 2. Global Alert Strip (Críticas, Atrasos e Serviços de Terceiros) */}
+      <div className="p-3 sm:p-4 rounded-[10px] bg-card border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="font-condensed font-bold uppercase tracking-wider text-muted-foreground">
+            Filtros Rápidos:
+          </span>
+          {criticalTotal > 0 && (
+            <button
+              type="button"
+              onClick={() => setOnlyCritical(!onlyCritical)}
+              className={cn(
+                'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-condensed font-bold uppercase transition-all',
+                onlyCritical
+                  ? 'bg-[#E63946] text-white'
+                  : 'bg-[#E63946]/15 text-[#FF5A67] border border-[#E63946]/30 hover:bg-[#E63946]/25',
+              )}
+            >
+              <Flame size={12} />
+              {criticalTotal} OS Crítica{criticalTotal > 1 ? 's' : ''}
+            </button>
+          )}
+          {overdueTotal > 0 && (
+            <button
+              type="button"
+              onClick={() => setOnlyOverdue(!onlyOverdue)}
+              className={cn(
+                'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-condensed font-bold uppercase transition-all',
+                onlyOverdue
+                  ? 'bg-[#FFB020] text-black'
+                  : 'bg-[#FFB020]/15 text-[#FFB020] border border-[#FFB020]/30 hover:bg-[#FFB020]/25',
+              )}
+            >
+              <AlertTriangle size={12} />
+              {overdueTotal} Atrasada{overdueTotal > 1 ? 's' : ''}
+            </button>
+          )}
+          {thirdPartyTotal > 0 && (
+            <button
+              type="button"
+              onClick={() => setOnlyThirdParty(!onlyThirdParty)}
+              className={cn(
+                'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-condensed font-bold uppercase transition-all',
+                onlyThirdParty
+                  ? 'bg-[#FFB020] text-black shadow-sm'
+                  : 'bg-[#FFB020]/15 text-[#FFB020] border border-[#FFB020]/30 hover:bg-[#FFB020]/25',
+              )}
+            >
+              <Building2 size={12} />
+              {thirdPartyTotal} Serviço{thirdPartyTotal > 1 ? 's' : ''} de Terceiros
+            </button>
+          )}
         </div>
-      )}
+
+        <div className="flex items-center gap-2 text-muted-foreground font-sans text-[11px]">
+          <span>
+            Exibindo {filteredOrders.length} de {totalCount} OS
+          </span>
+          {(searchTerm ||
+            priorityFilter !== 'all' ||
+            statusFilter !== 'all' ||
+            typeFilter !== 'all' ||
+            sectorFilter !== 'all' ||
+            onlyOverdue ||
+            onlyCritical ||
+            onlyThirdParty) && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="text-[#E63946] hover:underline flex items-center gap-1 font-semibold ml-2"
+            >
+              <RotateCcw size={12} />
+              Limpar filtros
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* 3. Filter and Search Controls Bar */}
       <div className="bg-card border border-border rounded-[10px] p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
@@ -308,6 +367,21 @@ export default function ChamadosOS() {
 
         {/* Dropdown Filters */}
         <div className="flex flex-wrap items-center gap-2">
+          {/* Type Select (including Serviço de Terceiros) */}
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs font-sans focus:outline-none focus:ring-1 focus:ring-[#E63946]"
+          >
+            <option value="all">Todos os Tipos de Atendimento</option>
+            <option value="Serviço de Terceiros">★ Serviço de Terceiros</option>
+            <option value="Corretiva Emergencial">Corretiva Emergencial</option>
+            <option value="Corretiva Programada">Corretiva Programada</option>
+            <option value="Preventiva">Preventiva</option>
+            <option value="Preditiva">Preditiva</option>
+            <option value="Melhoria">Melhoria</option>
+          </select>
+
           {/* Priority Select */}
           <select
             value={priorityFilter}

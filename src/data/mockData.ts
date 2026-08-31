@@ -56,6 +56,19 @@ export type OSType =
   | 'Preventiva'
   | 'Preditiva'
   | 'Melhoria'
+  | 'Serviço de Terceiros'
+
+export interface ThirdPartyServiceDetails {
+  company: string // Empresa fornecedora
+  externalTechnician: string // Nome do técnico externo
+  visitReason: string // Motivo da visita
+  internalResponsible: string // Responsável interno
+  startTime?: string // Horário de início
+  endTime?: string // Horário de fim
+  technicalOpinion?: string // Parecer técnico final
+  contractNumber?: string // Número do contrato / ART / Ordem externa (opcional)
+  contactPhone?: string // Telefone do fornecedor (opcional)
+}
 
 export interface OSMaterial {
   id: string
@@ -125,6 +138,7 @@ export interface WorkOrder {
   isCritical?: boolean
   photoUrl?: string
   totalTimeMinutes: number
+  thirdPartyDetails?: ThirdPartyServiceDetails
   materials: OSMaterial[]
   timeEntries: OSTimeEntry[]
   attachments: OSAttachment[]
@@ -817,20 +831,33 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     sector: 'Utilidades',
     location: 'Pátio Elétrico Externo',
     category: 'Elétrica / Média Tensão',
-    type: 'Preditiva',
+    type: 'Serviço de Terceiros',
     priority: 'Alta',
     status: 'Aberta',
+    technician: 'André Silveira (EletroPlanta)',
     requester: 'Planejador PCM',
     requesterSector: 'PCM Dicorpo',
-    description: 'Inspeção termográfica periódica e reaperto nos barramentos do transformador 01.',
-    symptom: 'Agendamento quinzenal de rotina preditiva.',
+    description:
+      'Inspeção termográfica periódica e reaperto nos barramentos do transformador 01 por especialista externo NR-10.',
+    symptom: 'Agendamento programado de rotina de termografia em média tensão.',
     openedAt: '04/09/2024 09:00',
     dueAt: '04/09/2024 17:00',
-    scheduledFor: 'Hoje às 14:30',
+    scheduledFor: 'Hoje às 14:00',
     relativeTime: 'há 1h',
     isOverdue: false,
     photoUrl: 'https://img.usecurling.com/p/600/400?q=electrical%20substation%20panel',
     totalTimeMinutes: 0,
+    thirdPartyDetails: {
+      company: 'EletroPlanta Serviços Técnicos',
+      externalTechnician: 'André Silveira',
+      visitReason: 'Inspeção termográfica de barramentos primários e emissão de laudo NR-10 / ART',
+      internalResponsible: 'Lucas Pereira (PCM Dicorpo)',
+      startTime: '14:00',
+      endTime: '16:30',
+      technicalOpinion: 'Aguardando início da inspeção em campo programada para o turno da tarde.',
+      contractNumber: 'CTR-2024-ELP01',
+      contactPhone: '(54) 99123-5678',
+    },
     materials: [],
     timeEntries: [],
     attachments: [],
@@ -840,7 +867,186 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
         timestamp: '04/09/2024 09:00',
         author: 'Planejador PCM',
         authorRole: 'PCM',
-        action: 'Ordem Emitida',
+        action: 'Abertura de OS - Serviço de Terceiros',
+        details:
+          'Ordem de serviço aberta com empresa EletroPlanta vinculada para termografia de subestação.',
+        nextStatus: 'Aberta',
+      },
+    ],
+  },
+  {
+    id: 'os-151',
+    code: 'OS-2024-0151',
+    equipment: 'Caldeira a Gás 02',
+    equipmentCode: 'CAL-002',
+    sector: 'Utilidades',
+    location: 'Casa de Caldeiras',
+    category: 'Térmica / NR-13',
+    type: 'Serviço de Terceiros',
+    priority: 'Alta',
+    status: 'Aguardando Peça / Terceiro',
+    technician: 'Paulo Fernando (Caldearia & Solda)',
+    requester: 'Eng. Segurança SESMT',
+    requesterSector: 'SESMT / PCM',
+    description:
+      'Calibração de válvulas de segurança e estanqueidade com bancada móvel rastreada RBC em conformidade NR-13.',
+    symptom: 'Vencimento do ciclo de calibração anual das válvulas de alívio.',
+    openedAt: '03/09/2024 14:00',
+    dueAt: '05/09/2024 18:00',
+    scheduledFor: '05/09 às 13:30',
+    relativeTime: 'há 1 dia',
+    isOverdue: false,
+    photoUrl: 'https://img.usecurling.com/p/600/400?q=boiler%20valve%20gauge',
+    totalTimeMinutes: 60,
+    thirdPartyDetails: {
+      company: 'Caldearia & Solda Gaúcha',
+      externalTechnician: 'Paulo Fernando',
+      visitReason:
+        'Auditoria e calibração de válvulas de segurança e alívio com emissão de certificado RBC',
+      internalResponsible: 'Carlos Mendes (Supervisor)',
+      startTime: '13:30',
+      endTime: '17:00',
+      technicalOpinion:
+        'Válvula PSV-01 aprovada com pressão de abertura em 8.5 bar. Aguardando montagem da PSV-02.',
+      contractNumber: 'CTR-2024-CSG04',
+      contactPhone: '(54) 99777-8899',
+    },
+    materials: [],
+    timeEntries: [
+      {
+        id: 'time-tp-1',
+        technician: 'Paulo Fernando (Externo)',
+        role: 'Eng. Inspeção NR-13',
+        date: '03/09/2024',
+        startTime: '15:00',
+        endTime: '16:00',
+        durationMinutes: 60,
+        notes: 'Verificação dimensional e calibração preliminar da bancada de teste.',
+      },
+    ],
+    attachments: [],
+    history: [
+      {
+        id: 'hist-tp-1',
+        timestamp: '03/09/2024 14:00',
+        author: 'SESMT / PCM',
+        authorRole: 'Engenharia',
+        action: 'Abertura de OS Terceirizada',
+        details: 'Acionamento do prestador Caldearia & Solda Gaúcha para calibração NR-13.',
+        nextStatus: 'Aberta',
+      },
+      {
+        id: 'hist-tp-2',
+        timestamp: '03/09/2024 15:00',
+        author: 'Carlos Mendes',
+        authorRole: 'Supervisor PCM',
+        action: 'Acompanhamento de Terceiro',
+        details: 'Liberada permissão de trabalho PT-048 e iniciado teste em bancada.',
+        previousStatus: 'Aberta',
+        nextStatus: 'Aguardando Peça / Terceiro',
+      },
+    ],
+  },
+  {
+    id: 'os-152',
+    code: 'OS-2024-0152',
+    equipment: 'Chiller Central 50TR',
+    equipmentCode: 'CHL-001',
+    sector: 'Utilidades',
+    location: 'Casa de Máquinas',
+    category: 'Térmica / Refrigeração',
+    type: 'Serviço de Terceiros',
+    priority: 'Média',
+    status: 'Aberta',
+    technician: 'Juliana Costa (RefrigeraSul)',
+    requester: 'Lucas Pereira',
+    requesterSector: 'PCM Dicorpo',
+    description:
+      'Inspeção semestral do chiller, limpeza química de serpentinas e reposição de carga de gás R-410A.',
+    symptom: 'Perda gradual de rendimento térmico no circuito de água gelada.',
+    openedAt: '04/09/2024 07:30',
+    dueAt: '06/09/2024 18:00',
+    scheduledFor: '06/09 às 08:30',
+    relativeTime: 'há 4h',
+    isOverdue: false,
+    photoUrl: 'https://img.usecurling.com/p/600/400?q=industrial%20chiller%20hvac',
+    totalTimeMinutes: 0,
+    thirdPartyDetails: {
+      company: 'RefrigeraSul Manutenção Térmica',
+      externalTechnician: 'Juliana Costa',
+      visitReason:
+        'Higienização química das serpentinas condensadoras e checagem de sobreaquecimento/sub-resfriamento',
+      internalResponsible: 'Carlos Mendes (Supervisor)',
+      startTime: '08:30',
+      endTime: '12:00',
+      technicalOpinion:
+        'Visita agendada para 06/09 com equipe técnica externa e produtos químicos autorizados.',
+      contractNumber: 'CTR-2024-RFS03',
+      contactPhone: '(54) 98844-3322',
+    },
+    materials: [],
+    timeEntries: [],
+    attachments: [],
+    history: [
+      {
+        id: 'hist-tp-3',
+        timestamp: '04/09/2024 07:30',
+        author: 'Lucas Pereira',
+        authorRole: 'PCM',
+        action: 'Abertura de Chamado',
+        details: 'Programada visita técnica com prestador homologado RefrigeraSul.',
+        nextStatus: 'Aberta',
+      },
+    ],
+  },
+  {
+    id: 'os-153',
+    code: 'OS-2024-0153',
+    equipment: 'Prensa Hidráulica 300T',
+    equipmentCode: 'PRE-003',
+    sector: 'Estamparia A',
+    location: 'Galpão 02 - Linha 1',
+    category: 'Hidráulica',
+    type: 'Serviço de Terceiros',
+    priority: 'Alta',
+    status: 'Aberta',
+    technician: 'Marcos Vinicius (Hidrotec)',
+    requester: 'Supervisor Estamparia',
+    requesterSector: 'Produção',
+    description:
+      'Auditoria técnica especializada em sistema de alta pressão (250 bar) e revisão de acumuladores de nitrogênio.',
+    symptom: 'Variação na pressão de retenção durante o ciclo de estampagem.',
+    openedAt: '04/09/2024 08:00',
+    dueAt: '10/09/2024 18:00',
+    scheduledFor: '10/09 às 10:00',
+    relativeTime: 'há 3h',
+    isOverdue: false,
+    photoUrl: 'https://img.usecurling.com/p/600/400?q=hydraulic%20valves%20manifold',
+    totalTimeMinutes: 0,
+    thirdPartyDetails: {
+      company: 'Hidrotec Automação & Hidráulica',
+      externalTechnician: 'Marcos Vinicius',
+      visitReason:
+        'Revisão e recarga de acumuladores de nitrogênio e teste de vazamento em blocos manifold 250 bar',
+      internalResponsible: 'Carlos Mendes (Supervisor)',
+      startTime: '10:00',
+      endTime: '15:00',
+      technicalOpinion:
+        'Aguardando data programada (10/09) para parada técnica e intervenção especializada.',
+      contractNumber: 'CTR-2024-HDT02',
+      contactPhone: '(54) 99876-1234',
+    },
+    materials: [],
+    timeEntries: [],
+    attachments: [],
+    history: [
+      {
+        id: 'hist-tp-4',
+        timestamp: '04/09/2024 08:00',
+        author: 'Supervisor PCM',
+        authorRole: 'PCM',
+        action: 'Emissão de Ordem Especializada',
+        details: 'Ordem vinculada ao fornecedor Hidrotec para auditoria do circuito 250 bar.',
         nextStatus: 'Aberta',
       },
     ],
@@ -1334,10 +1540,11 @@ export const MOCK_OPERATIONAL_EVENTS: CalendarEvent[] = [
     responsible: 'Paulo Fernando',
     responsibleType: 'terceiro',
     company: 'Caldearia & Solda Gaúcha',
+    workOrderId: 'os-151',
     priority: 'Alta',
     description:
       'Teste de estanqueidade e calibração das válvulas de alívio e segurança com bancada móvel rastreada RBC.',
-    tags: ['Auditoria NR-13', 'Segurança', 'Válvula Alívio'],
+    tags: ['OS-2024-0151', 'Auditoria NR-13', 'Segurança', 'Válvula Alívio'],
   },
   {
     id: 'ev-7',
@@ -1375,10 +1582,11 @@ export const MOCK_OPERATIONAL_EVENTS: CalendarEvent[] = [
     responsible: 'Juliana Costa',
     responsibleType: 'terceiro',
     company: 'RefrigeraSul Manutenção Térmica',
+    workOrderId: 'os-152',
     priority: 'Média',
     description:
       'Limpeza química das serpentinas condensadoras e verificação de carga de gás refrigerante R-410A.',
-    tags: ['Refrigeração', 'HVAC', 'Química'],
+    tags: ['OS-2024-0152', 'Refrigeração', 'HVAC', 'Química'],
   },
   {
     id: 'ev-9',
@@ -1457,10 +1665,11 @@ export const MOCK_OPERATIONAL_EVENTS: CalendarEvent[] = [
     responsible: 'Marcos Vinicius',
     responsibleType: 'terceiro',
     company: 'Hidrotec Automação & Hidráulica',
+    workOrderId: 'os-153',
     priority: 'Alta',
     description:
       'Revisão de acumuladores de nitrogênio, blocos manifold e testes de estanqueidade sob 250 bar.',
-    tags: ['Hidrotec', '250 Bar', 'Alta Pressão'],
+    tags: ['OS-2024-0153', 'Hidrotec', '250 Bar', 'Alta Pressão'],
   },
   {
     id: 'ev-13',
@@ -1647,7 +1856,7 @@ export const MOCK_INDICATORS: IndicatorMetric[] = [
   },
 ]
 
-// Navigation counter badge for all 9 modules
+// Navigation counter badge for system modules
 export const MOCK_NAV_COUNTS: Record<string, number | null> = {
   '/': null,
   '/chamados-os': 12,
@@ -1655,7 +1864,6 @@ export const MOCK_NAV_COUNTS: Record<string, number | null> = {
   '/calendario': 4,
   '/planejamento': 4,
   '/estoque': 3,
-  '/terceirizados': null,
   '/preventivas': 3,
   '/qr-code': null,
   '/relatorios': null,

@@ -345,18 +345,22 @@ export const CalendarEventDetailDrawer: React.FC<CalendarEventDetailDrawerProps>
                 type="button"
                 onClick={() => {
                   onClose()
-                  navigate('/terceirizados')
+                  if (event.workOrderId) {
+                    navigate(`/chamados-os/${event.workOrderId}`)
+                  } else {
+                    navigate('/chamados-os?type=terceiros')
+                  }
                 }}
                 className="w-full p-2.5 rounded-lg bg-card border border-border hover:border-[#FFB020]/50 hover:bg-[#FFB020]/5 transition-all flex items-center justify-between text-xs group"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <Building2 size={14} className="text-[#FFB020] flex-shrink-0" />
                   <span className="font-semibold text-foreground group-hover:text-[#FFB020]">
-                    Consultar Contrato Terceirizado
+                    Ver Atendimento de Terceiros na OS
                   </span>
                 </div>
                 <div className="flex items-center gap-1 text-[#FFB020] font-mono font-bold text-xs">
-                  <span>Terceiros</span>
+                  <span>Acessar OS</span>
                   <ArrowRight size={12} />
                 </div>
               </button>

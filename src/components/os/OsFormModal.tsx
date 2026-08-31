@@ -8,8 +8,12 @@ import {
   CheckCircle2,
   Wrench,
   Flame,
+  Building2,
+  UserCheck,
+  Clock,
+  FileCheck2,
 } from 'lucide-react'
-import { WorkOrder, OSPriority, OSType } from '@/data/mockData'
+import { WorkOrder, OSPriority, OSType, MOCK_CONTRACTORS } from '@/data/mockData'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -40,6 +44,20 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   const [fileName, setFileName] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Specific Third-Party service fields
+  const [company, setCompany] = useState(
+    MOCK_CONTRACTORS[0]?.company || 'Hidrotec Automação & Hidráulica',
+  )
+  const [customCompany, setCustomCompany] = useState('')
+  const [externalTechnician, setExternalTechnician] = useState('Marcos Vinicius')
+  const [visitReason, setVisitReason] = useState('')
+  const [internalResponsible, setInternalResponsible] = useState('Carlos Mendes (Supervisor PCM)')
+  const [startTime, setStartTime] = useState('08:30')
+  const [endTime, setEndTime] = useState('12:00')
+  const [technicalOpinion, setTechnicalOpinion] = useState('')
+  const [contractNumber, setContractNumber] = useState('')
+  const [contactPhone, setContactPhone] = useState('')
 
   if (!isOpen) return null
 
@@ -72,10 +90,40 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
     if (!description.trim()) {
       toast({
         title: 'Campo obrigatório',
-        description: 'Por favor, descreva o problema ou solicitação.',
+        description: 'Por favor, descreva o problema ou o escopo da solicitação.',
         variant: 'destructive',
       })
       return
+    }
+
+    const isThirdParty = type === 'Serviço de Terceiros'
+    const finalCompany = company === 'outro' ? customCompany.trim() : company
+
+    if (isThirdParty) {
+      if (!finalCompany) {
+        toast({
+          title: 'Empresa fornecedora obrigatória',
+          description: 'Informe o nome da empresa prestadora de serviço.',
+          variant: 'destructive',
+        })
+        return
+      }
+      if (!externalTechnician.trim()) {
+        toast({
+          title: 'Técnico externo obrigatório',
+          description: 'Informe o nome do técnico ou especialista externo.',
+          variant: 'destructive',
+        })
+        return
+      }
+      if (!visitReason.trim()) {
+        toast({
+          title: 'Motivo da visita obrigatório',
+          description: 'Informe a justificativa ou motivo da visita externa.',
+          variant: 'destructive',
+        })
+        return
+      }
     }
 
     setIsSubmitting(true)
@@ -96,17 +144,34 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
       type: type,
       priority: priority,
       status: 'Aberta',
+      technician: isThirdParty ? `${externalTechnician} (${finalCompany})` : undefined,
       requester: 'Operador Dicorpo (Você)',
       requesterSector: 'Produção / Chão de Fábrica',
       description: description,
-      symptom: symptom || 'Falha reportada na linha',
+      symptom:
+        symptom ||
+        (isThirdParty ? 'Atendimento técnico especializado externo' : 'Falha reportada na linha'),
       openedAt: openedAtStr,
       dueAt: '04/09/2024 18:00',
+      scheduledFor: isThirdParty ? `Hoje às ${startTime}` : undefined,
       relativeTime: 'Agora mesmo',
       isOverdue: false,
       isCritical: priority === 'Crítica',
       photoUrl: photoPreview || undefined,
       totalTimeMinutes: 0,
+      thirdPartyDetails: isThirdParty
+        ? {
+            company: finalCompany,
+            externalTechnician: externalTechnician.trim(),
+            visitReason: visitReason.trim(),
+            internalResponsible: internalResponsible.trim() || 'Equipe PCM Dicorpo',
+            startTime: startTime || undefined,
+            endTime: endTime || undefined,
+            technicalOpinion: technicalOpinion.trim() || undefined,
+            contractNumber: contractNumber.trim() || undefined,
+            contactPhone: contactPhone.trim() || undefined,
+          }
+        : undefined,
       materials: [],
       timeEntries: [],
       attachments: photoPreview
@@ -129,7 +194,9 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
           author: 'Operador Dicorpo',
           authorRole: 'Operação / PCM',
           action: 'Abertura de Chamado',
-          details: `Chamado registrado com prioridade ${priority} via formulário rápido.`,
+          details: isThirdParty
+            ? `Chamado de Serviço de Terceiros registrado com a empresa ${finalCompany} (Técnico: ${externalTechnician}). Motivo: ${visitReason}.`
+            : `Chamado registrado com prioridade ${priority} via formulário rápido.`,
           nextStatus: 'Aberta',
         },
       ],
@@ -205,6 +272,9 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
                 <option value="Preventiva">Preventiva Periódica</option>
                 <option value="Preditiva">Preditiva / Termografia</option>
                 <option value="Melhoria">Melhoria / Adequação</option>
+                <option value="Serviço de Terceiros">
+                  ★ Serviço de Terceiros (Atendimento Externo)
+                </option>
               </select>
             </div>
 
@@ -343,17 +413,157 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
             </div>
           </div>
 
+          {/* Third Party Service Specific Fields (Conditionally rendered when type === 'Serviço de Terceiros') */}
+          {type === 'Serviço de Terceiros' && (
+            <div className="p-4 rounded-lg bg-[#FFB020]/5 border border-[#FFB020]/30 space-y-3.5 animate-in fade-in">
+              <div className="flex items-center justify-between pb-2 border-b border-[#FFB020]/20">
+                <div className="flex items-center gap-2">
+                  <Building2 size={16} className="text-[#FFB020]" />
+                  <h3 className="font-condensed text-xs font-bold uppercase tracking-wider text-foreground">
+                    Dados Específicos do Atendimento de Terceiros
+                  </h3>
+                </div>
+                <span className="text-[10px] font-condensed font-bold uppercase px-2 py-0.5 rounded bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/30">
+                  Integração Terceiros na OS
+                </span>
+              </div>
+
+              {/* Row: Empresa Fornecedora & Técnico Externo */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Empresa Fornecedora / Prestador *
+                  </label>
+                  <select
+                    value={company}
+                    onChange={(e) => {
+                      setCompany(e.target.value)
+                      const found = MOCK_CONTRACTORS.find((c) => c.company === e.target.value)
+                      if (found) {
+                        setExternalTechnician(found.contactName)
+                        setContactPhone(found.phone)
+                      }
+                    }}
+                    className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#FFB020] focus:outline-none"
+                  >
+                    {MOCK_CONTRACTORS.map((c) => (
+                      <option key={c.id} value={c.company}>
+                        {c.company} ({c.specialty})
+                      </option>
+                    ))}
+                    <option value="outro">+ Outro Prestador / Fornecedor</option>
+                  </select>
+
+                  {company === 'outro' && (
+                    <input
+                      type="text"
+                      required
+                      placeholder="Nome da empresa fornecedora..."
+                      value={customCompany}
+                      onChange={(e) => setCustomCompany(e.target.value)}
+                      className="w-full h-8 px-2.5 mt-1.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#FFB020] focus:outline-none"
+                    />
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Nome do Técnico Externo *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Marcos Vinicius / André Silveira"
+                    value={externalTechnician}
+                    onChange={(e) => setExternalTechnician(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#FFB020] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Row: Motivo da Visita */}
+              <div>
+                <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                  Motivo da Visita Técnica *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ex: Auditoria em válvulas de segurança NR-13, recarga de nitrogênio, inspeção termográfica..."
+                  value={visitReason}
+                  onChange={(e) => setVisitReason(e.target.value)}
+                  className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#FFB020] focus:outline-none"
+                />
+              </div>
+
+              {/* Row: Responsável Interno & Horários */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Responsável Interno (Acompanhante) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Carlos Mendes / Lucas Pereira"
+                    value={internalResponsible}
+                    onChange={(e) => setInternalResponsible(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#FFB020] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Horário de Início
+                  </label>
+                  <input
+                    type="time"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs font-mono focus:ring-2 focus:ring-[#FFB020] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Horário de Fim
+                  </label>
+                  <input
+                    type="time"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs font-mono focus:ring-2 focus:ring-[#FFB020] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Parecer Técnico Final (Opcional na abertura, editável) */}
+              <div>
+                <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                  Parecer Técnico Inicial / Observações do Prestador (Opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={technicalOpinion}
+                  onChange={(e) => setTechnicalOpinion(e.target.value)}
+                  placeholder="Descreva instruções preliminares, normas NR aplicadas ou parecer prévio..."
+                  className="w-full p-2.5 rounded-lg bg-background border border-border text-foreground text-xs placeholder:text-muted-foreground focus:ring-2 focus:ring-[#FFB020] focus:outline-none font-sans resize-none"
+                />
+              </div>
+            </div>
+          )}
+
           {/* Row 4: Descrição & Sintoma */}
           <div>
             <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-              Descrição do Problema / Anomalia *
+              Descrição do Escopo / Problema *
             </label>
             <textarea
               required
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Descreva o que ocorreu, ruídos anormais, vazamentos, paradas ou códigos de erro exibidos..."
+              placeholder="Descreva o que ocorreu, ruídos anormais, vazamentos, paradas ou escopo do atendimento..."
               className="w-full p-3 rounded-lg bg-background border border-border text-foreground text-xs placeholder:text-muted-foreground focus:ring-2 focus:ring-[#E63946] focus:outline-none font-sans leading-relaxed resize-none"
             />
           </div>

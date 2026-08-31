@@ -38,7 +38,7 @@ export default function Layout() {
               PCM Dicorpo — Plataforma interna de Planejamento e Controle da Manutenção
             </p>
             <p className="text-[11px] text-muted-foreground/60">
-              © Dicorpo Planta 01 • Shell v1.0 com 9 módulos
+              © Dicorpo Planta 01 • Shell v1.0 com 8 módulos
             </p>
           </div>
         </footer>

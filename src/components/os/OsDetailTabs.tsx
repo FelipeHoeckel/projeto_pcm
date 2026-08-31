@@ -16,8 +16,20 @@ import {
   ExternalLink,
   Download,
   Trash2,
+  Building2,
+  Phone,
+  ShieldCheck,
+  FileCheck2,
+  UserCheck,
 } from 'lucide-react'
-import { WorkOrder, OSMaterial, OSTimeEntry, OSAttachment, OSHistoryEvent } from '@/data/mockData'
+import {
+  WorkOrder,
+  OSMaterial,
+  OSTimeEntry,
+  OSAttachment,
+  OSHistoryEvent,
+  ThirdPartyServiceDetails,
+} from '@/data/mockData'
 import { OsTimer } from '@/components/os/OsTimer'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -44,6 +56,12 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
 
   const [andamentoNote, setAndamentoNote] = useState('')
   const [solutionText, setSolutionText] = useState(order.solution || '')
+
+  // Third party details editing
+  const [technicalOpinionInput, setTechnicalOpinionInput] = useState(
+    order.thirdPartyDetails?.technicalOpinion || '',
+  )
+  const isThirdParty = order.type === 'Serviço de Terceiros' || Boolean(order.thirdPartyDetails)
 
   // Handle adding time from timer or manual entry
   const handleSaveTimerEntry = (durationSec: number, notesText: string) => {
@@ -115,6 +133,46 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
     toast({
       title: 'Material requisitado!',
       description: `${newMat.quantity}x ${newMat.name} lançado na OS.`,
+    })
+  }
+
+  // Handle saving technical opinion from third-party contractor
+  const handleSaveTechnicalOpinion = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!technicalOpinionInput.trim()) return
+
+    const nowStr = `${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+
+    const updatedThirdParty: ThirdPartyServiceDetails | undefined = order.thirdPartyDetails
+      ? {
+          ...order.thirdPartyDetails,
+          technicalOpinion: technicalOpinionInput.trim(),
+        }
+      : undefined
+
+    const updatedHistory: OSHistoryEvent = {
+      id: `hist-${Date.now()}`,
+      timestamp: nowStr,
+      author: order.thirdPartyDetails?.externalTechnician || 'Técnico Externo',
+      authorRole: order.thirdPartyDetails?.company || 'Prestador Terceirizado',
+      action: 'Parecer Técnico Registrado',
+      details: `Parecer técnico do prestador: "${technicalOpinionInput.trim()}".`,
+    }
+
+    const updatedOrder: WorkOrder = {
+      ...order,
+      thirdPartyDetails: updatedThirdParty,
+      solution: solutionText || technicalOpinionInput.trim(),
+      history: [updatedHistory, ...order.history],
+    }
+
+    if (onUpdateOrder) {
+      onUpdateOrder(updatedOrder)
+    }
+
+    toast({
+      title: 'Parecer técnico salvo!',
+      description: 'Parecer do prestador registrado no laudo da OS.',
     })
   }
 
@@ -221,11 +279,127 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
               </div>
               <div>
                 <span className="text-[10px] font-condensed uppercase tracking-wider text-muted-foreground block">
-                  TIPO DE MANUTENÇÃO
+                  TIPO DE ATENDIMENTO
                 </span>
-                <span className="text-xs font-semibold text-foreground">{order.type}</span>
+                <span className="text-xs font-semibold text-foreground flex items-center gap-1">
+                  {order.type}
+                  {isThirdParty && (
+                    <span className="text-[10px] font-condensed font-bold uppercase px-1.5 py-0.2 rounded bg-[#FFB020]/20 text-[#FFB020]">
+                      Terceiros
+                    </span>
+                  )}
+                </span>
               </div>
             </div>
+
+            {/* Dedicated Box: Third-Party Service Details if type === 'Serviço de Terceiros' */}
+            {isThirdParty && order.thirdPartyDetails && (
+              <div className="p-4 sm:p-5 rounded-lg bg-[#FFB020]/5 border border-[#FFB020]/30 space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-[#FFB020]/20">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-[#FFB020]/20 text-[#FFB020] flex items-center justify-center font-bold">
+                      <Building2 size={16} />
+                    </div>
+                    <div>
+                      <h4 className="font-condensed text-sm font-bold uppercase tracking-wider text-foreground">
+                        Dados de Acompanhamento — Serviço de Terceiros
+                      </h4>
+                      <p className="text-[11px] text-muted-foreground font-sans">
+                        Atendimento técnico prestado por equipe externa especializada
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-condensed font-bold uppercase px-2 py-0.5 rounded bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/30">
+                    Prestador Vinculado
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs">
+                  <div className="p-3 rounded-md bg-background/60 border border-border space-y-1">
+                    <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                      <Building2 size={12} className="text-[#FFB020]" />
+                      EMPRESA FORNECEDORA
+                    </span>
+                    <strong className="text-foreground text-sm block">
+                      {order.thirdPartyDetails.company}
+                    </strong>
+                    {order.thirdPartyDetails.contractNumber && (
+                      <span className="text-[10px] font-mono text-muted-foreground block">
+                        Contrato: {order.thirdPartyDetails.contractNumber}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="p-3 rounded-md bg-background/60 border border-border space-y-1">
+                    <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                      <UserCheck size={12} className="text-[#FFB020]" />
+                      TÉCNICO EXTERNO
+                    </span>
+                    <strong className="text-foreground text-sm block">
+                      {order.thirdPartyDetails.externalTechnician}
+                    </strong>
+                    {order.thirdPartyDetails.contactPhone && (
+                      <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                        <Phone size={11} />
+                        {order.thirdPartyDetails.contactPhone}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="p-3 rounded-md bg-background/60 border border-border space-y-1">
+                    <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                      <ShieldCheck size={12} className="text-[#3DD68C]" />
+                      RESPONSÁVEL INTERNO (ACOMPANHANTE)
+                    </span>
+                    <strong className="text-foreground text-sm block">
+                      {order.thirdPartyDetails.internalResponsible}
+                    </strong>
+                    <span className="text-[10px] text-muted-foreground block">
+                      Supervisão e aceite da Planta Dicorpo
+                    </span>
+                  </div>
+                </div>
+
+                {/* Motivo da Visita & Horários */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 text-xs">
+                  <div className="lg:col-span-2 p-3 rounded-md bg-background/60 border border-border space-y-1">
+                    <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground">
+                      MOTIVO DA VISITA TÉCNICA
+                    </span>
+                    <p className="text-foreground font-medium font-sans leading-relaxed">
+                      {order.thirdPartyDetails.visitReason}
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-md bg-background/60 border border-border space-y-1">
+                    <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                      <Clock size={12} className="text-[#FFB020]" />
+                      HORÁRIOS DE ATENDIMENTO
+                    </span>
+                    <div className="font-mono text-xs font-bold text-foreground">
+                      {order.thirdPartyDetails.startTime || '08:00'} às{' '}
+                      {order.thirdPartyDetails.endTime || '17:00'}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground block">
+                      Janela autorizada para entrada na planta
+                    </span>
+                  </div>
+                </div>
+
+                {/* Parecer Técnico Final */}
+                {order.thirdPartyDetails.technicalOpinion && (
+                  <div className="p-3.5 rounded-md bg-[#3DD68C]/10 border border-[#3DD68C]/30 space-y-1 text-xs">
+                    <div className="flex items-center gap-1.5 text-[#3DD68C] font-condensed font-bold uppercase text-[11px]">
+                      <FileCheck2 size={14} />
+                      PARECER TÉCNICO FINAL DO PRESTADOR
+                    </div>
+                    <p className="text-foreground/90 font-sans leading-relaxed">
+                      {order.thirdPartyDetails.technicalOpinion}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Asset and Location Details */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -368,6 +542,36 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
                       className="w-full p-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none font-sans"
                     />
                   </div>
+
+                  {/* Form to submit/update third-party technical opinion if this is a third-party OS */}
+                  {isThirdParty && (
+                    <div className="p-3.5 rounded-lg bg-[#FFB020]/10 border border-[#FFB020]/30 space-y-2 mt-3">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-[#FFB020] flex items-center gap-1">
+                          <Building2 size={13} />
+                          Parecer Técnico do Prestador Terceirizado
+                        </label>
+                        <span className="text-[10px] text-muted-foreground">
+                          {order.thirdPartyDetails?.company}
+                        </span>
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={technicalOpinionInput}
+                        onChange={(e) => setTechnicalOpinionInput(e.target.value)}
+                        placeholder="Parecer técnico final emitido pelo especialista externo..."
+                        className="w-full p-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#FFB020] focus:outline-none font-sans"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSaveTechnicalOpinion}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#FFB020] hover:bg-[#FFA000] text-black text-xs font-condensed font-bold uppercase tracking-wider transition-all"
+                      >
+                        <FileCheck2 size={13} />
+                        Salvar Parecer Técnico de Terceiros
+                      </button>
+                    </div>
+                  )}
 
                   <button
                     type="submit"

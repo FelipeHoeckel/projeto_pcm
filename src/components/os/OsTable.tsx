@@ -1,6 +1,15 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, Flame, AlertTriangle, User, Clock, Inbox, ArrowUpDown } from 'lucide-react'
+import {
+  ChevronRight,
+  Flame,
+  AlertTriangle,
+  User,
+  Clock,
+  Inbox,
+  ArrowUpDown,
+  Building2,
+} from 'lucide-react'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { WorkOrder } from '@/data/mockData'
@@ -99,6 +108,8 @@ export const OsTable: React.FC<OsTableProps> = ({
             {orders.map((order) => {
               const isCritical = order.priority === 'Crítica' || order.isCritical
               const isOverdue = order.isOverdue
+              const isThirdParty =
+                order.type === 'Serviço de Terceiros' || Boolean(order.thirdPartyDetails)
 
               return (
                 <tr
@@ -130,6 +141,14 @@ export const OsTable: React.FC<OsTableProps> = ({
                           className="px-1.5 py-0.2 rounded bg-[#FFB020]/20 text-[#FFB020] text-[9px] font-condensed font-bold uppercase"
                         >
                           Atraso
+                        </span>
+                      )}
+                      {isThirdParty && (
+                        <span
+                          title="Serviço de Terceiros"
+                          className="px-1.5 py-0.2 rounded bg-[#FFB020]/15 text-[#FFB020] border border-[#FFB020]/30 text-[9px] font-condensed font-bold uppercase"
+                        >
+                          Terceiros
                         </span>
                       )}
                     </div>
@@ -164,7 +183,14 @@ export const OsTable: React.FC<OsTableProps> = ({
 
                   {/* Type */}
                   <td className="p-3.5 whitespace-nowrap">
-                    <span className="font-condensed uppercase tracking-wider text-[11px] text-muted-foreground px-2 py-0.5 rounded bg-muted/60 border border-border/60">
+                    <span
+                      className={cn(
+                        'font-condensed uppercase tracking-wider text-[11px] px-2 py-0.5 rounded border',
+                        isThirdParty
+                          ? 'bg-[#FFB020]/15 text-[#FFB020] border-[#FFB020]/30 font-semibold'
+                          : 'text-muted-foreground bg-muted/60 border-border/60',
+                      )}
+                    >
                       {order.type}
                     </span>
                   </td>
@@ -173,8 +199,14 @@ export const OsTable: React.FC<OsTableProps> = ({
                   <td className="p-3.5 whitespace-nowrap font-sans">
                     {order.technician ? (
                       <div className="flex items-center gap-1.5 text-foreground/90 font-medium">
-                        <User size={13} className="text-muted-foreground" />
-                        <span>{order.technician}</span>
+                        {isThirdParty ? (
+                          <Building2 size={13} className="text-[#FFB020]" />
+                        ) : (
+                          <User size={13} className="text-muted-foreground" />
+                        )}
+                        <span className={cn(isThirdParty && 'text-[#FFB020]')}>
+                          {order.technician}
+                        </span>
                       </div>
                     ) : (
                       <span className="text-muted-foreground/60 italic text-[11px]">

@@ -5,7 +5,6 @@ import {
   Wrench,
   Calendar,
   Package,
-  Users,
   ShieldCheck,
   QrCode,
   FileBarChart,
@@ -32,7 +31,7 @@ export interface NavItemDef {
   aliases?: string[]
 }
 
-// 9 Required System Sections
+// 8 Core System Sections (Terceirizados unificado dentro de Chamados / OS)
 export const NAV_ITEMS: NavItemDef[] = [
   {
     path: '/',
@@ -46,10 +45,10 @@ export const NAV_ITEMS: NavItemDef[] = [
     path: '/chamados-os',
     label: 'Chamados / OS',
     shortLabel: 'OS',
-    description: 'Abertura e execução de ordens',
+    description: 'Abertura e execução de ordens (próprias e terceirizadas)',
     icon: Wrench,
     badge: MOCK_NAV_COUNTS['/chamados-os'],
-    aliases: ['/ordens-de-servico'],
+    aliases: ['/ordens-de-servico', '/terceirizados'],
   },
   {
     path: '/calendario',
@@ -67,14 +66,6 @@ export const NAV_ITEMS: NavItemDef[] = [
     description: 'Peças de reposição e almoxarifado',
     icon: Package,
     badge: MOCK_NAV_COUNTS['/estoque'],
-  },
-  {
-    path: '/terceirizados',
-    label: 'Terceirizados',
-    shortLabel: 'Terceiros',
-    description: 'Contratos e prestadores de serviço',
-    icon: Users,
-    badge: MOCK_NAV_COUNTS['/terceirizados'],
   },
   {
     path: '/preventivas',
@@ -159,7 +150,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         {!collapsed && (
           <div className="px-3 pb-2 pt-1 flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-[0.1em] text-[#8A92A0]">
             <span>MÓDULOS PCM</span>
-            <span className="text-[10px] font-mono text-[#E63946]">9 MÓDULOS</span>
+            <span className="text-[10px] font-mono text-[#E63946]">8 MÓDULOS</span>
           </div>
         )}
 
@@ -460,7 +451,7 @@ export const MobileBottomNav: React.FC = () => {
             <div className="py-3 space-y-1">
               <div className="text-[10px] font-condensed font-bold uppercase tracking-wider text-[#8A92A0] px-2 mb-1 flex items-center justify-between">
                 <span>OUTROS MÓDULOS DA PLATAFORMA</span>
-                <span className="text-[#E63946]">5 MÓDULOS</span>
+                <span className="text-[#E63946]">4 MÓDULOS</span>
               </div>
 
               {moreItems.map((item) => {
