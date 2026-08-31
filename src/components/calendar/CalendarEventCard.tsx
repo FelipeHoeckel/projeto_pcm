@@ -1,5 +1,6 @@
 import React from 'react'
 import { CalendarEvent, CalendarEventType, CalendarEventStatus } from '@/data/mockData'
+import { checkTimeInShift, factoryShiftStore } from '@/data/factoryShiftStore'
 import {
   ShieldCheck,
   Wrench,
@@ -17,6 +18,7 @@ import {
   ExternalLink,
   Lock,
   Link2,
+  Moon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -160,6 +162,12 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
   const Icon = style.icon
   const StatusIcon = statusInfo.icon
 
+  const shiftCheck = React.useMemo(() => {
+    return checkTimeInShift(event.date, event.startTime, event.endTime)
+  }, [event.date, event.startTime, event.endTime])
+
+  const isOutOfShift = shiftCheck.isOutOfShift && !event.isUnavailabilityBlock
+
   return (
     <div
       draggable
@@ -200,6 +208,15 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
             {event.startTime} - {event.endTime}
           </span>
           <span className="text-[10px] text-muted-foreground font-sans">({event.duration})</span>
+          {isOutOfShift && (
+            <span
+              title={`Fora do turno de produção (${shiftCheck.schedule.dayName})`}
+              className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] font-condensed font-bold uppercase tracking-wider"
+            >
+              <Moon size={9} />
+              Fora do Turno
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1 flex-shrink-0">

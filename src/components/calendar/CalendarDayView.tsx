@@ -1,7 +1,8 @@
 import React from 'react'
 import { CalendarEvent, CalendarEventType, CalendarEventStatus } from '@/data/mockData'
 import { CalendarEventCard, getEventTypeStyle } from './CalendarEventCard'
-import { Plus, Clock, AlertCircle } from 'lucide-react'
+import { isHourSlotInShift, factoryShiftStore } from '@/data/factoryShiftStore'
+import { Plus, Clock, AlertCircle, Sparkles, Moon, Sun } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface CalendarDayViewProps {
@@ -120,6 +121,7 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
         {HOURS_TIMELINE.map((hour) => {
           const slotEvents = getEventsForHour(hour)
           const isOccupied = slotEvents.length > 0
+          const inShift = isHourSlotInShift(currentDate, hour)
 
           return (
             <div
@@ -128,13 +130,28 @@ export const CalendarDayView: React.FC<CalendarDayViewProps> = ({
               onDrop={(e) => handleDropSlot(e, hour)}
               className={cn(
                 'min-h-[72px] flex items-stretch transition-colors group relative',
-                isOccupied ? 'bg-background/40' : 'hover:bg-muted/30 bg-card',
+                !inShift && 'bg-muted/15',
+                inShift && isOccupied && 'bg-background/40',
+                inShift && !isOccupied && 'hover:bg-muted/30 bg-card',
               )}
             >
               {/* Hour Label Column */}
-              <div className="w-16 sm:w-20 p-3 border-r border-border/60 bg-muted/20 flex flex-col items-center justify-start flex-shrink-0 select-none">
+              <div
+                className={cn(
+                  'w-16 sm:w-24 p-2.5 border-r border-border/60 flex flex-col items-center justify-start flex-shrink-0 select-none transition-colors',
+                  inShift ? 'bg-muted/20' : 'bg-muted/40 text-muted-foreground/60',
+                )}
+              >
                 <span className="font-mono text-xs font-bold text-foreground">{hour}</span>
-                <span className="text-[10px] text-muted-foreground font-sans">Turno</span>
+                {inShift ? (
+                  <span className="text-[9px] font-condensed font-bold uppercase tracking-wider text-[#3DD68C] mt-0.5 inline-flex items-center gap-0.5">
+                    <Sun size={9} /> Turno
+                  </span>
+                ) : (
+                  <span className="text-[9px] font-condensed uppercase tracking-wider text-muted-foreground/70 mt-0.5 inline-flex items-center gap-0.5">
+                    <Moon size={9} /> Fora
+                  </span>
+                )}
               </div>
 
               {/* Slot Area with Events or Add Slot */}

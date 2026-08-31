@@ -84,12 +84,27 @@ export default {
             subtle: 'rgba(230, 57, 70, 0.12)',
             glow: 'rgba(230, 57, 70, 0.25)',
           },
-          graphite: {
-            base: '#131519',
+          dark: {
+            base: '#484f5e',
+            card: '#3B424F',
+            elevated: '#343B47',
+            border: '#5E6678',
+          },
+          sidebar: {
+            bg: '#131519',
             card: '#171A1F',
-            elevated: '#1D2128',
+            hover: '#1D2128',
             border: '#2E3540',
-            darker: '#0D0F12',
+            text: '#EBEDF0',
+            muted: '#8A92A0',
+          },
+          graphite: {
+            base: '#484f5e',
+            darkest: '#131519',
+            card: '#3B424F',
+            elevated: '#343B47',
+            border: '#5E6678',
+            darker: '#2E3540',
           },
           gray: {
             primary: '#EBEDF0',

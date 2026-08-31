@@ -30,6 +30,8 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { RequesterStatusBadge } from '@/components/common/RequesterStatusBadge'
 import { RequesterModal } from '@/components/cadastros/RequesterModal'
 import { PermissionsScopePanel } from '@/components/cadastros/PermissionsScopePanel'
+import { FactoryShiftModal } from '@/components/calendar/FactoryShiftModal'
+import { factoryShiftStore, FactoryShiftSettings } from '@/data/factoryShiftStore'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/hooks/use-toast'
 import { masterDataStore } from '@/data/masterDataStore'
@@ -50,18 +52,28 @@ export default function Administracao() {
   const [requesters, setRequesters] = useState<RequesterMaster[]>(masterDataStore.getRequesters())
   const [sectors, setSectors] = useState<SectorMaster[]>(masterDataStore.getSectors())
 
-  // Modal de solicitante
+  // Modal de solicitante e turnos
   const [requesterModalOpen, setRequesterModalOpen] = useState(false)
   const [requesterToEdit, setRequesterToEdit] = useState<RequesterMaster | null>(null)
+  const [shiftModalOpen, setShiftModalOpen] = useState(false)
+  const [factoryShiftSettings, setFactoryShiftSettings] = useState<FactoryShiftSettings>(
+    factoryShiftStore.getSettings(),
+  )
 
-  // Subscrição reativa aos dados mestres
+  // Subscrição reativa aos dados mestres e turnos
   useEffect(() => {
     const unsub = masterDataStore.subscribe(() => {
       setAdminUsers(masterDataStore.getAdminUsers())
       setRequesters(masterDataStore.getRequesters())
       setSectors(masterDataStore.getSectors())
     })
-    return unsub
+    const unsubShifts = factoryShiftStore.subscribe(() => {
+      setFactoryShiftSettings(factoryShiftStore.getSettings())
+    })
+    return () => {
+      unsub()
+      unsubShifts()
+    }
   }, [])
 
   const handleSaveRequester = (req: RequesterMaster) => {
@@ -516,37 +528,108 @@ export default function Administracao() {
           </div>
         )}
 
-        {/* Tab 2: Turnos */}
+        {/* Tab 2: Turnos da Fábrica */}
         {activeTab === 'turnos' && (
-          <div className="space-y-3 pt-1 animate-in fade-in">
-            <h3 className="font-condensed text-base font-bold uppercase tracking-wider text-foreground">
-              Turnos Operacionais Cadastrados
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="p-4 rounded-lg border border-[#E63946]/40 bg-[#E63946]/5 flex flex-col gap-1.5">
-                <span className="font-condensed font-bold uppercase tracking-wider text-[#E63946] text-sm">
-                  Turno A (Atual • Operador Header)
-                </span>
-                <div className="font-mono text-sm text-foreground">06:00 às 14:00</div>
-                <div className="text-[11px] text-muted-foreground">
-                  6 técnicos & operadores alocados
-                </div>
+          <div className="space-y-5 pt-1 animate-in fade-in">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-condensed text-base font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
+                  <Clock size={16} className="text-[#3DD68C]" />
+                  Turnos Padrão da Fábrica Dicorpo (Grade Operacional)
+                </h3>
+                <p className="text-xs text-muted-foreground font-sans">
+                  Referência oficial utilizada no Calendário Operacional, bloqueios de agenda e
+                  apontamentos
+                </p>
               </div>
 
-              <div className="p-4 rounded-lg border border-border bg-background/50 flex flex-col gap-1.5">
-                <span className="font-condensed font-bold uppercase tracking-wider text-foreground text-sm">
-                  Turno B
-                </span>
-                <div className="font-mono text-sm text-foreground">14:00 às 22:00</div>
-                <div className="text-[11px] text-muted-foreground">5 técnicos alocados</div>
-              </div>
+              <button
+                type="button"
+                onClick={() => setShiftModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider shadow-sm transition-all self-start sm:self-auto"
+              >
+                <Sliders size={13} />
+                Ajustar Turnos Manualmente
+              </button>
+            </div>
 
-              <div className="p-4 rounded-lg border border-border bg-background/50 flex flex-col gap-1.5">
-                <span className="font-condensed font-bold uppercase tracking-wider text-foreground text-sm">
-                  Turno C (Noturno)
+            {/* Shift cards grid per day */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              {factoryShiftSettings.schedules.map((sch) => {
+                const isSegAQui = sch.dayOfWeek >= 1 && sch.dayOfWeek <= 4
+                const isSex = sch.dayOfWeek === 5
+
+                return (
+                  <div
+                    key={sch.dayOfWeek}
+                    className={cn(
+                      'p-4 rounded-xl border flex flex-col justify-between gap-3 transition-all',
+                      isSegAQui
+                        ? 'border-[#E63946]/40 bg-[#E63946]/5'
+                        : isSex
+                          ? 'border-[#3DD68C]/40 bg-[#3DD68C]/5'
+                          : 'border-border bg-card/60 opacity-80',
+                    )}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-condensed font-bold uppercase tracking-wider text-sm text-foreground">
+                          {sch.dayName}
+                        </span>
+                        <span
+                          className={cn(
+                            'text-[10px] font-condensed font-bold uppercase px-1.5 py-0.2 rounded border',
+                            sch.isWorkDay
+                              ? 'bg-[#3DD68C]/15 text-[#3DD68C] border-[#3DD68C]/30'
+                              : 'bg-muted text-muted-foreground border-border',
+                          )}
+                        >
+                          {sch.isWorkDay ? 'Operação' : 'Folga'}
+                        </span>
+                      </div>
+
+                      {sch.isWorkDay && sch.intervals.length > 0 ? (
+                        <div className="space-y-1 pt-1">
+                          {sch.intervals.map((inv) => (
+                            <div
+                              key={inv.id}
+                              className="font-mono text-xs font-bold text-foreground bg-background/80 px-2 py-1 rounded border border-border/60 flex items-center justify-between"
+                            >
+                              <span className="text-[11px] text-muted-foreground font-sans font-normal">
+                                {inv.label}:
+                              </span>
+                              <span>
+                                {inv.startTime} às {inv.endTime}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-[11px] text-muted-foreground italic pt-1">
+                          Sem turno regular programado
+                        </div>
+                      )}
+                    </div>
+
+                    {sch.note && (
+                      <div className="text-[10px] text-muted-foreground font-sans border-t border-border/40 pt-1.5">
+                        {sch.note}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Operational notice */}
+            <div className="p-3.5 rounded-xl border border-border bg-muted/20 text-xs text-muted-foreground flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles size={15} className="text-[#E63946]" />
+                <span>
+                  <strong>Regra ativa:</strong> Seg–Qui: 06:45–11:30 e 12:30–17:23 | Sex:
+                  06:45–12:14. Eventos fora desta grade são identificados como &ldquo;Fora do
+                  Turno&rdquo; no Calendário.
                 </span>
-                <div className="font-mono text-sm text-foreground">22:00 às 06:00</div>
-                <div className="text-[11px] text-muted-foreground">3 técnicos de plantão</div>
               </div>
             </div>
           </div>
@@ -570,13 +653,13 @@ export default function Administracao() {
                 onClick={() => setTheme('dark')}
                 className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                   isDark
-                    ? 'border-[#E63946] bg-[#171A1F] text-[#EBEDF0] shadow-lg shadow-[#E63946]/10'
+                    ? 'border-[#E63946] bg-card text-foreground shadow-lg shadow-[#E63946]/10'
                     : 'border-border/80 bg-card hover:border-muted-foreground/40'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-4 h-4 rounded-full bg-[#131519] border border-[#2E3540] flex items-center justify-center">
+                    <span className="w-4 h-4 rounded-full bg-[#484f5e] border border-border flex items-center justify-center">
                       <span className="w-2 h-2 rounded-full bg-[#E63946]" />
                     </span>
                     <span className="font-condensed font-bold text-sm tracking-wide uppercase">
@@ -586,12 +669,14 @@ export default function Administracao() {
                   {isDark && <CheckCircle2 size={18} className="text-[#E63946]" />}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Alto contraste para ambientes de fábrica, redução de fadiga visual e economia
-                  energética.
+                  Base #484f5e com alto contraste e legibilidade para ambientes industriais e chão
+                  de fábrica.
                 </p>
                 <div className="flex items-center gap-2 pt-2 border-t border-border/40 text-[10px] font-mono text-muted-foreground">
+                  <span className="w-3 h-3 rounded bg-[#484f5e] border border-[#5E6678]" />
+                  <span>#484f5e Base Escuro</span>
                   <span className="w-3 h-3 rounded bg-[#131519] border border-[#2E3540]" />
-                  <span>#131519 Grafite</span>
+                  <span>#131519 Sidebar</span>
                   <span className="w-3 h-3 rounded bg-[#E63946]" />
                   <span>#E63946 Vermelho</span>
                 </div>
@@ -687,6 +772,9 @@ export default function Administracao() {
         requesterToEdit={requesterToEdit}
         sectorsList={sectors}
       />
+
+      {/* Modal de Turnos da Fábrica */}
+      <FactoryShiftModal isOpen={shiftModalOpen} onClose={() => setShiftModalOpen(false)} />
     </div>
   )
 }

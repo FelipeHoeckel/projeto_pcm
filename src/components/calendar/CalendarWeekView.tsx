@@ -1,7 +1,8 @@
 import React from 'react'
 import { CalendarEvent } from '@/data/mockData'
 import { CalendarEventCard, getEventTypeStyle } from './CalendarEventCard'
-import { Plus, GripVertical } from 'lucide-react'
+import { factoryShiftStore, checkTimeInShift } from '@/data/factoryShiftStore'
+import { Plus, GripVertical, Clock, Moon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface WeekDayColumn {
@@ -61,6 +62,8 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
           colEvents.sort((a, b) => a.startTime.localeCompare(b.startTime))
 
           const isOver = dragOverDate === col.dateStr
+          const dayShiftText = factoryShiftStore.getDayShiftText(col.dateStr)
+          const isNoWorkDay = dayShiftText.includes('Sem turno')
 
           return (
             <div
@@ -70,6 +73,7 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
               onDrop={(e) => handleDrop(e, col.dateStr)}
               className={cn(
                 'flex flex-col rounded-xl border transition-all duration-150 min-h-[480px]',
+                isNoWorkDay && 'opacity-90 bg-muted/10',
                 col.isToday
                   ? 'border-[#E63946]/50 bg-[#E63946]/[0.02]'
                   : 'border-border bg-card/60',
@@ -79,45 +83,65 @@ export const CalendarWeekView: React.FC<CalendarWeekViewProps> = ({
               {/* Day Header */}
               <div
                 className={cn(
-                  'p-3 border-b flex items-center justify-between rounded-t-xl transition-colors',
+                  'p-3 border-b flex flex-col gap-1.5 rounded-t-xl transition-colors',
                   col.isToday
                     ? 'border-[#E63946]/40 bg-[#E63946]/10'
                     : 'border-border/70 bg-muted/30',
                 )}
               >
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={cn(
-                        'font-condensed text-xs font-bold uppercase tracking-wider',
-                        col.isToday ? 'text-[#E63946]' : 'text-foreground',
-                      )}
-                    >
-                      {col.dayOfWeek}
-                    </span>
-                    {col.isToday && (
-                      <span className="px-1.5 py-0.2 rounded bg-[#E63946] text-white text-[9px] font-condensed font-bold uppercase">
-                        Hoje
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={cn(
+                          'font-condensed text-xs font-bold uppercase tracking-wider',
+                          col.isToday ? 'text-[#E63946]' : 'text-foreground',
+                        )}
+                      >
+                        {col.dayOfWeek}
                       </span>
-                    )}
+                      {col.isToday && (
+                        <span className="px-1.5 py-0.2 rounded bg-[#E63946] text-white text-[9px] font-condensed font-bold uppercase">
+                          Hoje
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-mono text-xs font-bold text-muted-foreground mt-0.5">
+                      {col.dayMonth}
+                    </div>
                   </div>
-                  <div className="font-mono text-xs font-bold text-muted-foreground mt-0.5">
-                    {col.dayMonth}
+
+                  <div className="flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded-full bg-muted text-[10px] font-mono font-bold text-foreground">
+                      {colEvents.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onOpenCreateModal(col.dateStr)}
+                      className="w-6 h-6 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors"
+                      title={`Agendar para ${col.dayOfWeek} (${col.dayMonth})`}
+                    >
+                      <Plus size={13} />
+                    </button>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1">
-                  <span className="px-1.5 py-0.5 rounded-full bg-muted text-[10px] font-mono font-bold text-foreground">
-                    {colEvents.length}
+                {/* Turno da Fábrica Badge */}
+                <div
+                  className={cn(
+                    'text-[10px] font-mono px-1.5 py-0.5 rounded border flex items-center justify-between gap-1 truncate',
+                    isNoWorkDay
+                      ? 'bg-muted/40 text-muted-foreground/70 border-border/60'
+                      : 'bg-background/80 text-foreground border-border/80',
+                  )}
+                  title={`Turno oficial da fábrica neste dia: ${dayShiftText}`}
+                >
+                  <span className="font-sans font-semibold text-[9px] uppercase tracking-wider text-muted-foreground truncate">
+                    {isNoWorkDay ? 'Sem Turno' : 'Turno:'}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onOpenCreateModal(col.dateStr)}
-                    className="w-6 h-6 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors"
-                    title={`Agendar para ${col.dayOfWeek} (${col.dayMonth})`}
-                  >
-                    <Plus size={13} />
-                  </button>
+                  <span className="font-bold truncate text-[10px] text-foreground">
+                    {dayShiftText.replace(/ às /g, '–')}
+                  </span>
                 </div>
               </div>
 

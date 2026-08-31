@@ -38,6 +38,8 @@ import { CalendarEventsList } from '@/components/calendar/CalendarEventsList'
 import { CalendarFilters, CalendarFiltersState } from '@/components/calendar/CalendarFilters'
 import { CalendarEventDetailDrawer } from '@/components/calendar/CalendarEventDetailDrawer'
 import { CalendarEventModal } from '@/components/calendar/CalendarEventModal'
+import { FactoryShiftModal } from '@/components/calendar/FactoryShiftModal'
+import { factoryShiftStore } from '@/data/factoryShiftStore'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -118,6 +120,21 @@ export default function Calendario() {
     onlyOS: false,
     onlyUnavailability: false,
   })
+
+  // Factory Shift Modal State & subscription
+  const [isShiftModalOpen, setIsShiftModalOpen] = useState(false)
+  const [factoryShiftsVersion, setFactoryShiftsVersion] = useState(0)
+
+  React.useEffect(() => {
+    const unsub = factoryShiftStore.subscribe(() => {
+      setFactoryShiftsVersion((v) => v + 1)
+    })
+    return unsub
+  }, [])
+
+  const currentShiftSummary = useMemo(() => {
+    return factoryShiftStore.getDayShiftText(currentDateStr)
+  }, [currentDateStr, factoryShiftsVersion])
 
   // Navigation handlers (prev / next / today)
   const handleNavigateToday = () => {
@@ -451,9 +468,20 @@ export default function Calendario() {
         title="Calendário Operacional"
         subtitle="Centro de planejamento de Ordens de Serviço, manutenções e bloqueios de indisponibilidade"
         badgeText="Semana 36 / 2024"
-        shift="Turno A — 06h às 14h"
+        shift={`Turno Fábrica: ${currentShiftSummary}`}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
+            {/* Configure Factory Shifts Button */}
+            <button
+              type="button"
+              onClick={() => setIsShiftModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold font-condensed uppercase tracking-wider transition-all min-h-[36px]"
+              title="Ajustar turnos padrão da fábrica"
+            >
+              <Clock size={14} className="text-[#3DD68C]" />
+              <span>Turnos da Fábrica</span>
+            </button>
+
             {/* Quick OS backlog drawer toggle */}
             <button
               type="button"
@@ -759,6 +787,9 @@ export default function Calendario() {
         initialMode={modalInitialMode}
         existingWorkOrders={MOCK_WORK_ORDERS}
       />
+
+      {/* Factory Shifts Modal */}
+      <FactoryShiftModal isOpen={isShiftModalOpen} onClose={() => setIsShiftModalOpen(false)} />
 
       {/* 8. Backlog of OS Planning Drawer (Allows scheduling any OS into the calendar) */}
       {showUnscheduledOsDrawer && (

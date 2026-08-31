@@ -1,7 +1,8 @@
 import React from 'react'
 import { CalendarEvent, CalendarEventType } from '@/data/mockData'
 import { getEventTypeStyle } from './CalendarEventCard'
-import { Plus } from 'lucide-react'
+import { checkTimeInShift, factoryShiftStore } from '@/data/factoryShiftStore'
+import { Plus, Moon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface MonthDayCell {
@@ -112,6 +113,8 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                 {cellEvents.slice(0, 3).map((event) => {
                   const style = getEventTypeStyle(event.type)
                   const isSelected = event.id === selectedEventId
+                  const shiftCheck = checkTimeInShift(event.date, event.startTime, event.endTime)
+                  const isOutOfShift = shiftCheck.isOutOfShift && !event.isUnavailabilityBlock
 
                   return (
                     <div
@@ -130,12 +133,17 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
                         isSelected && 'ring-1 ring-[#E63946] font-extrabold',
                         'hover:brightness-110 active:scale-98',
                       )}
-                      title={`${event.isUnavailabilityBlock ? '⛔ BLOQUEIO: ' : ''}${event.startTime} - ${event.title} (${event.responsible || 'PCM'})`}
+                      title={`${event.isUnavailabilityBlock ? '⛔ BLOQUEIO: ' : ''}${isOutOfShift ? '🌙 [FORA DO TURNO] ' : ''}${event.startTime} - ${event.title} (${event.responsible || 'PCM'})`}
                     >
                       <span
                         className={cn('w-1.5 h-1.5 rounded-full flex-shrink-0', style.dotColor)}
                       />
                       <span className="font-mono text-[9px] opacity-80">{event.startTime}</span>
+                      {isOutOfShift && (
+                        <span className="text-[8px] px-1 rounded bg-amber-500/20 text-amber-300 font-mono">
+                          🌙
+                        </span>
+                      )}
                       {event.isUnavailabilityBlock ? (
                         <span className="truncate font-semibold text-purple-300">
                           ⛔ {event.title.replace(/^Bloqueio:\s*/, '')}

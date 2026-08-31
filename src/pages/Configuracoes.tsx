@@ -1,12 +1,25 @@
 import React from 'react'
-import { Settings, Palette, Clock, Sliders, CheckCircle2, Shield, Layers } from 'lucide-react'
+import { Settings, Palette, Clock, Sliders, CheckCircle2, Shield, Layers, Edit } from 'lucide-react'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Chip } from '@/components/common/Chip'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
+import { FactoryShiftModal } from '@/components/calendar/FactoryShiftModal'
+import { factoryShiftStore, FactoryShiftSettings } from '@/data/factoryShiftStore'
 import { useTheme } from '@/context/ThemeContext'
 
 export default function Configuracoes() {
   const { theme, setTheme, isDark } = useTheme()
+  const [shiftModalOpen, setShiftModalOpen] = React.useState(false)
+  const [factoryShiftSettings, setFactoryShiftSettings] = React.useState<FactoryShiftSettings>(
+    factoryShiftStore.getSettings(),
+  )
+
+  React.useEffect(() => {
+    const unsub = factoryShiftStore.subscribe(() => {
+      setFactoryShiftSettings(factoryShiftStore.getSettings())
+    })
+    return unsub
+  }, [])
 
   return (
     <div className="space-y-6">
@@ -82,28 +95,30 @@ export default function Configuracoes() {
               onClick={() => setTheme('dark')}
               className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                 isDark
-                  ? 'border-[#E63946] bg-[#171A1F] text-[#EBEDF0] shadow-lg shadow-[#E63946]/10'
+                  ? 'border-[#E63946] bg-card text-foreground shadow-lg shadow-[#E63946]/10'
                   : 'border-border/80 bg-card hover:border-muted-foreground/40'
               }`}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-4 h-4 rounded-full bg-[#131519] border border-[#2E3540] flex items-center justify-center">
+                  <span className="w-4 h-4 rounded-full bg-[#484f5e] border border-border flex items-center justify-center">
                     <span className="w-2 h-2 rounded-full bg-[#E63946]" />
                   </span>
                   <span className="font-condensed font-bold text-sm tracking-wide uppercase">
-                    Modo Escuro (Padrão)
+                    Modo Escuro (Padrão Industrial)
                   </span>
                 </div>
                 {isDark && <CheckCircle2 size={18} className="text-[#E63946]" />}
               </div>
               <p className="text-xs text-muted-foreground">
-                Alto contraste para ambientes de fábrica, redução de fadiga visual e economia
-                energética.
+                Base #484f5e com alto contraste e legibilidade para ambientes industriais e chão de
+                fábrica.
               </p>
               <div className="flex items-center gap-2 pt-2 border-t border-border/40 text-[10px] font-mono text-muted-foreground">
+                <span className="w-3 h-3 rounded bg-[#484f5e] border border-[#5E6678]" />
+                <span>#484f5e Base Escuro</span>
                 <span className="w-3 h-3 rounded bg-[#131519] border border-[#2E3540]" />
-                <span>#131519 Grafite</span>
+                <span>#131519 Sidebar</span>
                 <span className="w-3 h-3 rounded bg-[#E63946]" />
                 <span>#E63946 Vermelho</span>
               </div>
@@ -151,18 +166,40 @@ export default function Configuracoes() {
 
         {/* Turnos e Unidades preview */}
         <div className="space-y-3 pt-2">
-          <h3 className="font-condensed text-base font-bold uppercase tracking-wider text-foreground">
-            Parâmetros Operacionais da Planta
-          </h3>
+          <div className="flex items-center justify-between">
+            <h3 className="font-condensed text-base font-bold uppercase tracking-wider text-foreground">
+              Parâmetros Operacionais da Planta (Turnos & Unidades)
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShiftModalOpen(true)}
+              className="text-xs text-[#E63946] font-semibold hover:underline font-condensed uppercase tracking-wider inline-flex items-center gap-1"
+            >
+              <Edit size={12} />
+              Ajustar Turnos da Fábrica
+            </button>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="p-3.5 rounded-lg border border-border bg-background/50 flex flex-col gap-1.5">
-              <span className="font-condensed font-bold uppercase tracking-wider text-muted-foreground text-[11px]">
-                Turnos Configurados
-              </span>
-              <div className="font-medium text-foreground">
-                Turno A (06:00 - 14:00) • Turno B (14:00 - 22:00) • Turno C (22:00 - 06:00)
+            <div
+              onClick={() => setShiftModalOpen(true)}
+              className="p-3.5 rounded-lg border border-border bg-background/50 hover:border-[#E63946]/50 cursor-pointer transition-colors flex flex-col gap-1.5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-condensed font-bold uppercase tracking-wider text-muted-foreground text-[11px]">
+                  Turnos da Fábrica (Padrão Dicorpo)
+                </span>
+                <span className="text-[10px] text-[#3DD68C] font-condensed font-bold uppercase">
+                  Ativo
+                </span>
               </div>
+              <div className="font-medium text-foreground text-xs space-y-0.5 font-mono">
+                <div>Seg a Qui: 06:45–11:30 e 12:30–17:23</div>
+                <div>Sex: 06:45–12:14</div>
+              </div>
+              <span className="text-[10px] text-muted-foreground font-sans">
+                Clique para ajustar horários e intervalos de turno
+              </span>
             </div>
 
             <div className="p-3.5 rounded-lg border border-border bg-background/50 flex flex-col gap-1.5">
@@ -175,6 +212,9 @@ export default function Configuracoes() {
             </div>
           </div>
         </div>
+
+        {/* Modal de Turnos */}
+        <FactoryShiftModal isOpen={shiftModalOpen} onClose={() => setShiftModalOpen(false)} />
 
         {/* System info */}
         <div className="p-3.5 rounded-lg bg-muted/40 border border-border/60 text-xs text-muted-foreground flex items-center justify-between">
