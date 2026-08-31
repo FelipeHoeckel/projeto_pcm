@@ -48,9 +48,7 @@ export default function Dashboard() {
   // Recalculate operational counts dynamically
   const abertasCount = orders.filter((o) => o.status === 'Aberta').length
   const andamentoCount = orders.filter((o) => o.status === 'Em Andamento').length
-  const aguardandoPecaCount = orders.filter(
-    (o) => o.status === 'Aguardando Peça / Terceiro' || o.status === 'Aguardando Peça',
-  ).length
+  const aguardandoPecaCount = orders.filter((o) => o.status === 'Aguardando Peça / Terceiro').length
   const aguardandoValidacaoCount = orders.filter((o) => o.status === 'Aguardando Validação').length
   const concluidasCount = orders.filter((o) => o.status === 'Concluída').length
   const criticasCount = orders.filter((o) => o.priority === 'Crítica' || o.isCritical).length

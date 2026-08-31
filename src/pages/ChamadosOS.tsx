@@ -361,12 +361,6 @@ export default function ChamadosOS() {
           <div className="flex gap-4 min-w-[1400px] items-stretch">
             {KANBAN_STATUSES.map((status) => {
               const columnOrders = filteredOrders.filter((order) => {
-                if (status === 'Aguardando Peça / Terceiro') {
-                  return (
-                    order.status === 'Aguardando Peça / Terceiro' ||
-                    order.status === 'Aguardando Peça'
-                  )
-                }
                 return order.status === status
               })
 

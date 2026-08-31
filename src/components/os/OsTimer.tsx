@@ -27,7 +27,7 @@ export const OsTimer: React.FC<OsTimerProps> = ({
   const { toast } = useToast()
 
   useEffect(() => {
-    let interval: NodeJS.Timeout | null = null
+    let interval: ReturnType<typeof setInterval> | null = null
     if (isRunning) {
       interval = setInterval(() => {
         setSeconds((prev) => prev + 1)
