@@ -10,6 +10,9 @@ import {
   Paperclip,
   Package,
   Building2,
+  ShieldCheck,
+  Activity,
+  Cpu,
 } from 'lucide-react'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -44,6 +47,10 @@ export const OsCard: React.FC<OsCardProps> = ({
   const isCritical = order.priority === 'Crítica' || order.isCritical
   const isOverdue = order.isOverdue
   const isThirdParty = order.type === 'Serviço de Terceiros' || Boolean(order.thirdPartyDetails)
+  const isPreventiva = order.type === 'Preventiva'
+  const isPreditiva = order.type === 'Preditiva'
+  const isFromAsset =
+    order.origin === 'ativo_recorrente' || Boolean(order.programmedDetails?.generatedAutomatically)
 
   return (
     <div
@@ -88,6 +95,27 @@ export const OsCard: React.FC<OsCardProps> = ({
             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FFB020]/15 text-[#FFB020] border border-[#FFB020]/30 text-[10px] font-condensed font-bold uppercase tracking-wider">
               <Building2 size={10} />
               Terceiros
+            </span>
+          )}
+          {isPreventiva && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#3DD68C]/15 text-[#3DD68C] border border-[#3DD68C]/30 text-[10px] font-condensed font-bold uppercase tracking-wider">
+              <ShieldCheck size={10} />
+              Preventiva
+            </span>
+          )}
+          {isPreditiva && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#4DA3FF]/15 text-[#4DA3FF] border border-[#4DA3FF]/30 text-[10px] font-condensed font-bold uppercase tracking-wider">
+              <Activity size={10} />
+              Preditiva
+            </span>
+          )}
+          {isFromAsset && (
+            <span
+              title="Origem: Gerada automaticamente a partir da programação recorrente no Ativo"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-400 border border-purple-500/30 text-[9px] font-condensed font-bold uppercase tracking-wider"
+            >
+              <Cpu size={9} />
+              Ativo
             </span>
           )}
         </div>

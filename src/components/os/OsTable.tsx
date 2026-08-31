@@ -9,6 +9,9 @@ import {
   Inbox,
   ArrowUpDown,
   Building2,
+  ShieldCheck,
+  Activity,
+  Cpu,
 } from 'lucide-react'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -110,6 +113,11 @@ export const OsTable: React.FC<OsTableProps> = ({
               const isOverdue = order.isOverdue
               const isThirdParty =
                 order.type === 'Serviço de Terceiros' || Boolean(order.thirdPartyDetails)
+              const isPreventiva = order.type === 'Preventiva'
+              const isPreditiva = order.type === 'Preditiva'
+              const isFromAsset =
+                order.origin === 'ativo_recorrente' ||
+                Boolean(order.programmedDetails?.generatedAutomatically)
 
               return (
                 <tr
@@ -151,6 +159,15 @@ export const OsTable: React.FC<OsTableProps> = ({
                           Terceiros
                         </span>
                       )}
+                      {isFromAsset && (
+                        <span
+                          title="Gerada a partir da programação recorrente no Ativo"
+                          className="px-1.5 py-0.2 rounded bg-purple-500/15 text-purple-400 border border-purple-500/30 text-[9px] font-condensed font-bold uppercase flex items-center gap-0.5"
+                        >
+                          <Cpu size={9} />
+                          Ativo
+                        </span>
+                      )}
                     </div>
                   </td>
 
@@ -185,12 +202,22 @@ export const OsTable: React.FC<OsTableProps> = ({
                   <td className="p-3.5 whitespace-nowrap">
                     <span
                       className={cn(
-                        'font-condensed uppercase tracking-wider text-[11px] px-2 py-0.5 rounded border',
-                        isThirdParty
-                          ? 'bg-[#FFB020]/15 text-[#FFB020] border-[#FFB020]/30 font-semibold'
-                          : 'text-muted-foreground bg-muted/60 border-border/60',
+                        'font-condensed uppercase tracking-wider text-[11px] px-2 py-0.5 rounded border inline-flex items-center gap-1',
+                        isThirdParty &&
+                          'bg-[#FFB020]/15 text-[#FFB020] border-[#FFB020]/30 font-semibold',
+                        isPreventiva &&
+                          'bg-[#3DD68C]/15 text-[#3DD68C] border-[#3DD68C]/30 font-semibold',
+                        isPreditiva &&
+                          'bg-[#4DA3FF]/15 text-[#4DA3FF] border-[#4DA3FF]/30 font-semibold',
+                        !isThirdParty &&
+                          !isPreventiva &&
+                          !isPreditiva &&
+                          'text-muted-foreground bg-muted/60 border-border/60',
                       )}
                     >
+                      {isPreventiva && <ShieldCheck size={11} />}
+                      {isPreditiva && <Activity size={11} />}
+                      {isThirdParty && <Building2 size={11} />}
                       {order.type}
                     </span>
                   </td>

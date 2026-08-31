@@ -19,13 +19,16 @@ import {
   CheckCircle2,
   AlertCircle,
   Building2,
+  ShieldCheck,
+  Activity,
+  Cpu,
 } from 'lucide-react'
 import { PageHeader } from '@/components/common/PageHeader'
 import { OsKanbanColumn } from '@/components/os/OsKanbanColumn'
 import { OsTable } from '@/components/os/OsTable'
 import { OsFormModal } from '@/components/os/OsFormModal'
 import { Chip } from '@/components/common/Chip'
-import { MOCK_WORK_ORDERS, WorkOrder, OSStatus, OSPriority } from '@/data/mockData'
+import { MOCK_WORK_ORDERS, WorkOrder, OSStatus, OSPriority, OSType } from '@/data/mockData'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/use-toast'
 
@@ -39,6 +42,15 @@ export default function ChamadosOS() {
   const [viewMode, setViewMode] = useState<'kanban' | 'lista'>('kanban')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [selectedStatusForNew, setSelectedStatusForNew] = useState<OSStatus>('Aberta')
+  const [formInitialType, setFormInitialType] = useState<OSType | undefined>(undefined)
+
+  const rawTypeParam = searchParams.get('type')
+  const resolveInitialType = () => {
+    if (rawTypeParam === 'terceiros' || rawTypeParam === 'terceiro') return 'Serviço de Terceiros'
+    if (rawTypeParam === 'preventiva' || rawTypeParam === 'Preventiva') return 'Preventiva'
+    if (rawTypeParam === 'preditiva' || rawTypeParam === 'Preditiva') return 'Preditiva'
+    return rawTypeParam || 'all'
+  }
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState('')
@@ -46,20 +58,16 @@ export default function ChamadosOS() {
     searchParams.get('filter') === 'critical' ? 'Crítica' : 'all',
   )
   const [statusFilter, setStatusFilter] = useState<string>(searchParams.get('status') || 'all')
-  const [typeFilter, setTypeFilter] = useState<string>(
-    searchParams.get('type') === 'terceiros'
-      ? 'Serviço de Terceiros'
-      : searchParams.get('type') || 'all',
-  )
+  const [typeFilter, setTypeFilter] = useState<string>(resolveInitialType())
+  const [originFilter, setOriginFilter] = useState<string>(searchParams.get('origin') || 'all')
   const [sectorFilter, setSectorFilter] = useState<string>('all')
   const [onlyOverdue, setOnlyOverdue] = useState<boolean>(false)
   const [onlyCritical, setOnlyCritical] = useState<boolean>(
     searchParams.get('filter') === 'critical',
   )
   const [onlyThirdParty, setOnlyThirdParty] = useState<boolean>(
-    searchParams.get('type') === 'terceiros',
+    searchParams.get('terceiros') === 'true' || searchParams.get('type') === 'terceiros',
   )
-
   // Sorting
   const [sortBy, setSortBy] = useState<'code' | 'priority' | 'status' | 'openedAt'>('openedAt')
   const [sortAsc, setSortAsc] = useState(false)
@@ -114,6 +122,19 @@ export default function ChamadosOS() {
         return false
       }
 
+      // Origin (Rastreabilidade)
+      if (originFilter !== 'all') {
+        if (originFilter === 'manual' && order.origin && order.origin !== 'manual') return false
+        if (originFilter === 'programada' && !order.programmedDetails && order.origin === 'manual')
+          return false
+        if (
+          originFilter === 'ativo' &&
+          order.origin !== 'ativo_recorrente' &&
+          !order.programmedDetails?.generatedAutomatically
+        )
+          return false
+      }
+
       // Sector
       if (sectorFilter !== 'all' && order.sector !== sectorFilter) {
         return false
@@ -145,6 +166,7 @@ export default function ChamadosOS() {
     priorityFilter,
     statusFilter,
     typeFilter,
+    originFilter,
     sectorFilter,
     onlyOverdue,
     onlyCritical,
@@ -188,6 +210,7 @@ export default function ChamadosOS() {
     setPriorityFilter('all')
     setStatusFilter('all')
     setTypeFilter('all')
+    setOriginFilter('all')
     setSectorFilter('all')
     setOnlyOverdue(false)
     setOnlyCritical(false)
@@ -374,12 +397,24 @@ export default function ChamadosOS() {
             className="h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs font-sans focus:outline-none focus:ring-1 focus:ring-[#E63946]"
           >
             <option value="all">Todos os Tipos de Atendimento</option>
-            <option value="Serviço de Terceiros">★ Serviço de Terceiros</option>
+            <option value="Preventiva">🛡️ Preventiva (Sistemática / Ativo)</option>
+            <option value="Preditiva">📊 Preditiva (Vibração / Termo)</option>
             <option value="Corretiva Emergencial">Corretiva Emergencial</option>
             <option value="Corretiva Programada">Corretiva Programada</option>
-            <option value="Preventiva">Preventiva</option>
-            <option value="Preditiva">Preditiva</option>
+            <option value="Serviço de Terceiros">🏢 Serviço de Terceiros</option>
             <option value="Melhoria">Melhoria</option>
+          </select>
+
+          {/* Filtro de Origem */}
+          <select
+            value={originFilter}
+            onChange={(e) => setOriginFilter(e.target.value)}
+            className="h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs font-sans focus:outline-none focus:ring-1 focus:ring-[#E63946]"
+          >
+            <option value="all">Todas as Origens de OS</option>
+            <option value="manual">✋ Abertura Manual</option>
+            <option value="programada">📅 Preventiva / Preditiva Programada</option>
+            <option value="ativo">⚙️ Programação Recorrente no Ativo</option>
           </select>
 
           {/* Priority Select */}
@@ -461,12 +496,16 @@ export default function ChamadosOS() {
         />
       )}
 
-      {/* 5. Modal for New Work Order */}
+      {/* Modal Nova OS */}
       <OsFormModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          setIsModalOpen(false)
+          setFormInitialType(undefined)
+        }}
         onSubmit={handleCreateOrder}
         initialStatus={selectedStatusForNew}
+        initialType={formInitialType}
       />
     </div>
   )

@@ -13,15 +13,25 @@ import {
   Clock,
   FileCheck2,
 } from 'lucide-react'
-import { WorkOrder, OSPriority, OSType, MOCK_CONTRACTORS } from '@/data/mockData'
+import {
+  WorkOrder,
+  OSPriority,
+  OSType,
+  OSOrigin,
+  MOCK_CONTRACTORS,
+  MOCK_EQUIPMENT_LIST,
+} from '@/data/mockData'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
+import { ShieldCheck, Activity, CalendarDays, UserCheck as UserCheckIcon } from 'lucide-react'
 
 interface OsFormModalProps {
   isOpen: boolean
   onClose: () => void
   onSubmit: (newOrder: WorkOrder) => void
   initialStatus?: string
+  initialType?: OSType
+  initialEquipmentCode?: string
 }
 
 export const OsFormModal: React.FC<OsFormModalProps> = ({
@@ -29,14 +39,17 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
   onClose,
   onSubmit,
   initialStatus = 'Aberta',
+  initialType,
+  initialEquipmentCode,
 }) => {
   const { toast } = useToast()
 
-  const [type, setType] = useState<OSType>('Corretiva Emergencial')
+  const [type, setType] = useState<OSType>(initialType || 'Corretiva Emergencial')
+  const [originType, setOriginType] = useState<OSOrigin>('manual')
   const [sector, setSector] = useState('Estamparia A')
   const [location, setLocation] = useState('Galpão 02 - Linha 1')
   const [equipmentName, setEquipmentName] = useState('Prensa Hidráulica 300T')
-  const [equipmentCode, setEquipmentCode] = useState('PRE-003')
+  const [equipmentCode, setEquipmentCode] = useState(initialEquipmentCode || 'PRE-003')
   const [category, setCategory] = useState('Hidráulica')
   const [priority, setPriority] = useState<OSPriority>('Alta')
   const [description, setDescription] = useState('')
@@ -44,6 +57,18 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   const [fileName, setFileName] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Specific fields for Preventiva / Preditiva
+  const [frequency, setFrequency] = useState<
+    'Semanal' | 'Quinzenal' | 'Mensal' | 'Trimestral' | 'Semestral' | 'Anual' | 'Por Horímetro'
+  >('Mensal')
+  const [planTitle, setPlanTitle] = useState('')
+  const [responsibleName, setResponsibleName] = useState('Carlos Mendes (Técnico Mecânico)')
+  const [technicalNotes, setTechnicalNotes] = useState('')
+  const [checklistItemsCount, setChecklistItemsCount] = useState<number>(10)
+  const [scheduledExecutionDate, setScheduledExecutionDate] = useState(
+    new Date(Date.now() + 86400000).toISOString().split('T')[0],
+  )
 
   // Specific Third-Party service fields
   const [company, setCompany] = useState(
@@ -97,6 +122,8 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
     }
 
     const isThirdParty = type === 'Serviço de Terceiros'
+    const isPreventiva = type === 'Preventiva'
+    const isPreditiva = type === 'Preditiva'
     const finalCompany = company === 'outro' ? customCompany.trim() : company
 
     if (isThirdParty) {
@@ -133,6 +160,14 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
     const now = new Date()
     const openedAtStr = `${now.toLocaleDateString('pt-BR')} ${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
 
+    // Determine the calculated origin
+    let calculatedOrigin: OSOrigin = originType
+    if (originType === 'manual') {
+      if (isPreventiva) calculatedOrigin = 'preventiva_programada'
+      else if (isPreditiva) calculatedOrigin = 'preditiva_programada'
+      else calculatedOrigin = 'manual'
+    }
+
     const newWorkOrder: WorkOrder = {
       id: `os-${randomNum}`,
       code: newCode,
@@ -142,18 +177,33 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
       location: location,
       category: category,
       type: type,
+      origin: calculatedOrigin,
       priority: priority,
       status: 'Aberta',
-      technician: isThirdParty ? `${externalTechnician} (${finalCompany})` : undefined,
+      technician: isThirdParty
+        ? `${externalTechnician} (${finalCompany})`
+        : (isPreventiva || isPreditiva) && responsibleName
+          ? responsibleName.split('(')[0].trim()
+          : undefined,
       requester: 'Operador Dicorpo (Você)',
       requesterSector: 'Produção / Chão de Fábrica',
       description: description,
       symptom:
         symptom ||
-        (isThirdParty ? 'Atendimento técnico especializado externo' : 'Falha reportada na linha'),
+        (isThirdParty
+          ? 'Atendimento técnico especializado externo'
+          : isPreventiva
+            ? `Rotina preventiva [${frequency}] programada para o equipamento ${equipmentCode}`
+            : isPreditiva
+              ? `Inspeção preditiva [${frequency}] com medição e análise técnica no ativo ${equipmentCode}`
+              : 'Falha reportada na linha'),
       openedAt: openedAtStr,
       dueAt: '04/09/2024 18:00',
-      scheduledFor: isThirdParty ? `Hoje às ${startTime}` : undefined,
+      scheduledFor: isThirdParty
+        ? `Hoje às ${startTime}`
+        : isPreventiva || isPreditiva
+          ? `Agendado para ${scheduledExecutionDate}`
+          : undefined,
       relativeTime: 'Agora mesmo',
       isOverdue: false,
       isCritical: priority === 'Crítica',
@@ -172,6 +222,23 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
             contactPhone: contactPhone.trim() || undefined,
           }
         : undefined,
+      programmedDetails:
+        isPreventiva || isPreditiva || originType !== 'manual'
+          ? {
+              planId: `pln-${Date.now()}`,
+              planTitle: planTitle.trim() || `${type} Programada — ${equipmentName}`,
+              equipmentId: `eq-${equipmentCode}`,
+              equipmentCode: equipmentCode,
+              equipmentName: equipmentName,
+              frequency: frequency,
+              lastExecution: now.toLocaleDateString('pt-BR'),
+              nextExecution: scheduledExecutionDate,
+              responsible: responsibleName,
+              technicalNotes: technicalNotes.trim() || undefined,
+              generatedAutomatically: originType === 'ativo_recorrente',
+              checklistItemsCount: checklistItemsCount,
+            }
+          : undefined,
       materials: [],
       timeEntries: [],
       attachments: photoPreview
@@ -193,10 +260,12 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
           timestamp: openedAtStr,
           author: 'Operador Dicorpo',
           authorRole: 'Operação / PCM',
-          action: 'Abertura de Chamado',
+          action: `Abertura de OS (${type})`,
           details: isThirdParty
             ? `Chamado de Serviço de Terceiros registrado com a empresa ${finalCompany} (Técnico: ${externalTechnician}). Motivo: ${visitReason}.`
-            : `Chamado registrado com prioridade ${priority} via formulário rápido.`,
+            : isPreventiva || isPreditiva
+              ? `OS do tipo ${type} aberta no fluxo principal. Origem: ${originType === 'ativo_recorrente' ? 'Programação no Ativo' : 'Criação Manual'}. Periodicidade: ${frequency}.`
+              : `Chamado registrado com prioridade ${priority} via formulário unificado de OS.`,
           nextStatus: 'Aberta',
         },
       ],
@@ -262,18 +331,36 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
               </label>
               <select
                 value={type}
-                onChange={(e) => setType(e.target.value as OSType)}
-                className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none"
+                onChange={(e) => {
+                  const val = e.target.value as OSType
+                  setType(val)
+                  if (val === 'Preventiva') {
+                    setCategory('Mecânica')
+                    setPriority('Média')
+                    if (!description)
+                      setDescription(
+                        'Revisão preventiva periódica com inspeção de desgaste, reaperto e lubrificação.',
+                      )
+                  } else if (val === 'Preditiva') {
+                    setCategory('Preditiva / Vibração')
+                    setPriority('Média')
+                    if (!description)
+                      setDescription(
+                        'Coleta de vibração FFT e termografia de mancais/painéis elétricos para diagnóstico preditivo.',
+                      )
+                  }
+                }}
+                className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none font-sans"
               >
                 <option value="Corretiva Emergencial">
                   Corretiva Emergencial (Parada de Máquina)
                 </option>
                 <option value="Corretiva Programada">Corretiva Programada</option>
-                <option value="Preventiva">Preventiva Periódica</option>
-                <option value="Preditiva">Preditiva / Termografia</option>
+                <option value="Preventiva">🛡️ Preventiva (Sistemática / Checklist)</option>
+                <option value="Preditiva">📊 Preditiva (Vibração / Termografia / Óleo)</option>
                 <option value="Melhoria">Melhoria / Adequação</option>
                 <option value="Serviço de Terceiros">
-                  ★ Serviço de Terceiros (Atendimento Externo)
+                  🏢 Serviço de Terceiros (Atendimento Externo)
                 </option>
               </select>
             </div>
@@ -372,20 +459,39 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                Equipamento *
+                Equipamento / Ativo Vinculado *
               </label>
               <select
                 value={equipmentName}
                 onChange={(e) => {
                   setEquipmentName(e.target.value)
-                  if (e.target.value.includes('Prensa')) setEquipmentCode('PRE-003')
-                  else if (e.target.value.includes('Compressor')) setEquipmentCode('CMP-004')
-                  else if (e.target.value.includes('Torno')) setEquipmentCode('TNC-002')
-                  else if (e.target.value.includes('Esteira')) setEquipmentCode('EST-007')
-                  else if (e.target.value.includes('Caldeira')) setEquipmentCode('CAL-002')
-                  else setEquipmentCode('EQP-099')
+                  if (e.target.value.includes('Prensa')) {
+                    setEquipmentCode('PRE-003')
+                    setSector('Estamparia A')
+                    setLocation('Galpão 02 - Linha 1')
+                  } else if (e.target.value.includes('Compressor')) {
+                    setEquipmentCode('CMP-004')
+                    setSector('Utilidades')
+                    setLocation('Central de Ar Comprimido')
+                  } else if (e.target.value.includes('Torno')) {
+                    setEquipmentCode('TNC-002')
+                    setSector('Usinagem Pesada')
+                    setLocation('Bloco C - Célula 03')
+                  } else if (e.target.value.includes('Esteira')) {
+                    setEquipmentCode('EST-007')
+                    setSector('Linha de Montagem')
+                    setLocation('Linha 02 - Montagem Final')
+                  } else if (e.target.value.includes('Caldeira')) {
+                    setEquipmentCode('CAL-002')
+                    setSector('Utilidades')
+                    setLocation('Casa de Caldeiras')
+                  } else if (e.target.value.includes('Injetora')) {
+                    setEquipmentCode('INJ-001')
+                    setSector('Injeção Plástica')
+                    setLocation('Galpão 01 - Linha 2')
+                  }
                 }}
-                className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none"
+                className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none font-sans"
               >
                 <option value="Prensa Hidráulica 300T">Prensa Hidráulica 300T (PRE-003)</option>
                 <option value="Compressor Parafuso 75CV">Compressor Parafuso 75CV (CMP-004)</option>
@@ -412,6 +518,119 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
               />
             </div>
           </div>
+
+          {/* Dedicated Section for Preventiva / Preditiva Specific Fields */}
+          {(type === 'Preventiva' || type === 'Preditiva') && (
+            <div className="p-4 rounded-lg bg-[#3DD68C]/5 border border-[#3DD68C]/30 space-y-3.5 animate-in fade-in">
+              <div className="flex items-center justify-between pb-2 border-b border-[#3DD68C]/20">
+                <div className="flex items-center gap-2">
+                  {type === 'Preventiva' ? (
+                    <ShieldCheck size={16} className="text-[#3DD68C]" />
+                  ) : (
+                    <Activity size={16} className="text-[#4DA3FF]" />
+                  )}
+                  <h3 className="font-condensed text-xs font-bold uppercase tracking-wider text-foreground">
+                    Programação de {type} vinculada ao Ativo
+                  </h3>
+                </div>
+                <span className="text-[10px] font-condensed font-bold uppercase px-2 py-0.5 rounded bg-[#3DD68C]/20 text-[#3DD68C] border border-[#3DD68C]/30">
+                  Origem Integrada no Ecossistema de OS
+                </span>
+              </div>
+
+              {/* Row: Periodicidade & Data Programada */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Periodicidade Recorrente *
+                  </label>
+                  <select
+                    value={frequency}
+                    onChange={(e) => setFrequency(e.target.value as any)}
+                    className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#3DD68C] focus:outline-none font-sans"
+                  >
+                    <option value="Diária">Diária</option>
+                    <option value="Semanal">Semanal (7 dias)</option>
+                    <option value="Quinzenal">Quinzenal (15 dias)</option>
+                    <option value="Mensal">Mensal (30 dias)</option>
+                    <option value="Trimestral">Trimestral (90 dias)</option>
+                    <option value="Semestral">Semestral (180 dias)</option>
+                    <option value="Anual">Anual (365 dias)</option>
+                    <option value="Por Horímetro">Por Horímetro (Horas de Uso)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Próxima Execução Prevista
+                  </label>
+                  <input
+                    type="date"
+                    value={scheduledExecutionDate}
+                    onChange={(e) => setScheduledExecutionDate(e.target.value)}
+                    className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs font-mono focus:ring-2 focus:ring-[#3DD68C] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Itens no Checklist Digital
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="50"
+                    value={checklistItemsCount}
+                    onChange={(e) => setChecklistItemsCount(Number(e.target.value) || 1)}
+                    className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs font-mono focus:ring-2 focus:ring-[#3DD68C] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Row: Responsável e Título do Plano */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Responsável / Equipe Técnica
+                  </label>
+                  <input
+                    type="text"
+                    value={responsibleName}
+                    onChange={(e) => setResponsibleName(e.target.value)}
+                    placeholder="Ex: Carlos Mendes / Roberto Santos"
+                    className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#3DD68C] focus:outline-none font-sans"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Título do Plano / Rotina
+                  </label>
+                  <input
+                    type="text"
+                    value={planTitle}
+                    onChange={(e) => setPlanTitle(e.target.value)}
+                    placeholder="Ex: Inspeção de Prensagem e Guia Linear..."
+                    className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#3DD68C] focus:outline-none font-sans"
+                  />
+                </div>
+              </div>
+
+              {/* Observações Técnicas */}
+              <div>
+                <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                  Observações Técnicas / Instruções de Execução
+                </label>
+                <textarea
+                  rows={2}
+                  value={technicalNotes}
+                  onChange={(e) => setTechnicalNotes(e.target.value)}
+                  placeholder="Instruções de segurança, EPIs necessários, ferramentas especiais ou limites toleráveis..."
+                  className="w-full p-2.5 rounded-md bg-background border border-border text-foreground text-xs placeholder:text-muted-foreground focus:ring-2 focus:ring-[#3DD68C] focus:outline-none font-sans resize-none"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Third Party Service Specific Fields (Conditionally rendered when type === 'Serviço de Terceiros') */}
           {type === 'Serviço de Terceiros' && (

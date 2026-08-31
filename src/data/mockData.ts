@@ -58,6 +58,36 @@ export type OSType =
   | 'Melhoria'
   | 'Serviço de Terceiros'
 
+export type OSOrigin =
+  | 'manual'
+  | 'preventiva_programada'
+  | 'preditiva_programada'
+  | 'ativo_recorrente'
+
+export interface ProgrammedOriginDetails {
+  planId?: string
+  planTitle?: string
+  equipmentId?: string
+  equipmentCode: string
+  equipmentName: string
+  frequency:
+    | 'Diária'
+    | 'Semanal'
+    | 'Quinzenal'
+    | 'Mensal'
+    | 'Bimestral'
+    | 'Trimestral'
+    | 'Semestral'
+    | 'Anual'
+    | 'Por Horímetro'
+  lastExecution?: string
+  nextExecution?: string
+  responsible: string
+  technicalNotes?: string
+  generatedAutomatically?: boolean
+  checklistItemsCount?: number
+}
+
 export interface ThirdPartyServiceDetails {
   company: string // Empresa fornecedora
   externalTechnician: string // Nome do técnico externo
@@ -121,6 +151,7 @@ export interface WorkOrder {
   location: string
   category: string
   type: OSType
+  origin?: OSOrigin // Origem rastreável: manual, preventiva_programada, preditiva_programada, ativo_recorrente
   priority: OSPriority
   status: OSStatus
   technician?: string
@@ -139,10 +170,38 @@ export interface WorkOrder {
   photoUrl?: string
   totalTimeMinutes: number
   thirdPartyDetails?: ThirdPartyServiceDetails
+  programmedDetails?: ProgrammedOriginDetails
   materials: OSMaterial[]
   timeEntries: OSTimeEntry[]
   attachments: OSAttachment[]
   history: OSHistoryEvent[]
+}
+
+export interface AssetMaintenanceSchedule {
+  id: string
+  equipmentId: string
+  equipmentCode: string
+  equipmentName: string
+  title: string
+  type: 'Preventiva' | 'Preditiva'
+  frequency:
+    | 'Diária'
+    | 'Semanal'
+    | 'Quinzenal'
+    | 'Mensal'
+    | 'Bimestral'
+    | 'Trimestral'
+    | 'Semestral'
+    | 'Anual'
+    | 'Por Horímetro'
+  lastExecution: string // DD/MM/AAAA ou YYYY-MM-DD
+  nextExecution: string // DD/MM/AAAA ou YYYY-MM-DD
+  responsible: string
+  technicalNotes?: string
+  active: boolean
+  checklistCount?: number
+  lastGeneratedWorkOrderId?: string
+  status: 'Em Dia' | 'Próximo do Vencimento' | 'Atrasado'
 }
 
 export interface Equipment {
@@ -156,6 +215,9 @@ export interface Equipment {
   lastMaintenance?: string
   nextScheduled?: string
   qrCode?: string
+  location?: string
+  category?: string
+  schedules?: AssetMaintenanceSchedule[] // Programações vinculadas diretamente ao ativo
 }
 
 export interface DailyOSData {
@@ -339,6 +401,7 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     location: 'Galpão 02 - Linha 1',
     category: 'Hidráulica',
     type: 'Corretiva Emergencial',
+    origin: 'manual',
     priority: 'Crítica',
     status: 'Aberta',
     requester: 'Marcos Almeida',
@@ -405,6 +468,7 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     location: 'Central de Ar Comprimido',
     category: 'Mecânica / Térmica',
     type: 'Corretiva Emergencial',
+    origin: 'manual',
     priority: 'Alta',
     status: 'Em Andamento',
     technician: 'Carlos Mendes',
@@ -493,6 +557,7 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     location: 'Bloco C - Célula 03',
     category: 'Mecânica',
     type: 'Corretiva Programada',
+    origin: 'manual',
     priority: 'Média',
     status: 'Aguardando Peça / Terceiro',
     technician: 'Roberto Santos',
@@ -580,6 +645,7 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     location: 'Galpão 01 - Linha 2',
     category: 'Elétrica / Automação',
     type: 'Corretiva Programada',
+    origin: 'manual',
     priority: 'Alta',
     status: 'Aguardando Validação',
     technician: 'Lucas Pereira',
@@ -668,12 +734,14 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     location: 'Linha 02 - Montagem Final',
     category: 'Mecânica',
     type: 'Preventiva',
+    origin: 'ativo_recorrente',
     priority: 'Baixa',
     status: 'Concluída',
     technician: 'Lucas Pereira',
-    requester: 'Sistema PCM Automático',
-    requesterSector: 'PCM Dicorpo',
-    description: 'Ajuste de tensão da correia motora, reaperto de mancais e lubrificação.',
+    requester: 'Programação de Ativo (EST-007)',
+    requesterSector: 'PCM Dicorpo / Ativos',
+    description:
+      'Ajuste de tensão da correia motora, reaperto de mancais e lubrificação preventiva quinzenal.',
     solution:
       'Correia alinhada e tensionada conforme manual. Mancais engraxados com Graxa Azul EP2.',
     openedAt: '03/09/2024 14:00',
@@ -682,6 +750,21 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     isOverdue: false,
     photoUrl: 'https://img.usecurling.com/p/600/400?q=conveyor%20belt%20motor',
     totalTimeMinutes: 75,
+    programmedDetails: {
+      planId: 'sch-est-01',
+      planTitle: 'Revisão Quinzenal de Correia e Mancais',
+      equipmentId: 'eq-103',
+      equipmentCode: 'EST-007',
+      equipmentName: 'Esteira Transportadora Principal',
+      frequency: 'Quinzenal',
+      lastExecution: '18/08/2024',
+      nextExecution: '02/09/2024',
+      responsible: 'Lucas Pereira (Mecânica Turno B)',
+      technicalNotes:
+        'Checar tensão mecânica da correia motora e temperatura dos rolamentos de apoio.',
+      generatedAutomatically: true,
+      checklistItemsCount: 8,
+    },
     materials: [
       {
         id: 'mat-6',
@@ -755,13 +838,14 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     location: 'Casa de Caldeiras',
     category: 'Térmica / NR-13',
     type: 'Preventiva',
+    origin: 'preventiva_programada',
     priority: 'Média',
     status: 'Concluída',
     technician: 'Carlos Mendes',
-    requester: 'Eng. Segurança',
-    requesterSector: 'SESMT',
+    requester: 'Plano Periódico Trimestral',
+    requesterSector: 'SESMT / PCM Dicorpo',
     description:
-      'Inspeção preventiva do queimador de gás, teste de purgador e checagem de manômetro.',
+      'Inspeção preventiva do queimador de gás, teste de purgador e checagem de manômetro conforme plano sistemático.',
     solution: 'Regulagem da chama, desobstrução do purgador de vapor e calibração do pressostato.',
     openedAt: '03/09/2024 10:20',
     dueAt: '03/09/2024 15:00',
@@ -769,6 +853,20 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     isOverdue: false,
     photoUrl: 'https://img.usecurling.com/p/600/400?q=industrial%20boiler',
     totalTimeMinutes: 180,
+    programmedDetails: {
+      planId: 'sch-cal-01',
+      planTitle: 'Calibração Trimestral Queimador e Válvulas NR-13',
+      equipmentId: 'eq-105',
+      equipmentCode: 'CAL-002',
+      equipmentName: 'Caldeira a Gás 02',
+      frequency: 'Trimestral',
+      lastExecution: '05/06/2024',
+      nextExecution: '03/09/2024',
+      responsible: 'Carlos Mendes (Técnico Especialista NR-13)',
+      technicalNotes: 'Teste estanqueidade e aferição das pressões de trabalho e alívio.',
+      generatedAutomatically: true,
+      checklistItemsCount: 30,
+    },
     materials: [
       {
         id: 'mat-7',
@@ -824,6 +922,146 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     ],
   },
   {
+    id: 'os-154',
+    code: 'OS-2024-0154',
+    equipment: 'Prensa Hidráulica 300T',
+    equipmentCode: 'PRE-003',
+    sector: 'Estamparia A',
+    location: 'Galpão 02 - Linha 1',
+    category: 'Hidráulica',
+    type: 'Preventiva',
+    origin: 'ativo_recorrente',
+    priority: 'Alta',
+    status: 'Aberta',
+    technician: 'Lucas Pereira',
+    requester: 'Programação Automática do Ativo',
+    requesterSector: 'Engenharia de Confiabilidade',
+    description:
+      'Inspeção Semanal do Sistema Hidráulico: checagem de pressão em 210 bar, reaperto de conexões e checagem de contaminação de óleo.',
+    openedAt: '04/09/2024 07:00',
+    dueAt: '05/09/2024 17:00',
+    scheduledFor: '05/09 às 08:00',
+    relativeTime: 'há 4h',
+    isOverdue: false,
+    photoUrl: 'https://img.usecurling.com/p/600/400?q=hydraulic%20valves%20manifold',
+    totalTimeMinutes: 0,
+    programmedDetails: {
+      planId: 'sch-pre-01',
+      planTitle: 'Inspeção Semanal do Sistema Hidráulico',
+      equipmentId: 'eq-101',
+      equipmentCode: 'PRE-003',
+      equipmentName: 'Prensa Hidráulica 300T',
+      frequency: 'Semanal',
+      lastExecution: '28/08/2024',
+      nextExecution: '04/09/2024',
+      responsible: 'Lucas Pereira (Mecânica Turno A)',
+      technicalNotes: 'Checklist obrigatório de 14 itens antes do início da produção pesada.',
+      generatedAutomatically: true,
+      checklistItemsCount: 14,
+    },
+    materials: [],
+    timeEntries: [],
+    attachments: [],
+    history: [
+      {
+        id: 'hist-154-1',
+        timestamp: '04/09/2024 07:00',
+        author: 'Disparo Programado de Ativo',
+        authorRole: 'Sistema PCM Automático',
+        action: 'Geração Automática de OS Preventiva',
+        details:
+          'Ordem de serviço gerada a partir da programação recorrente semanal do ativo Prensa Hidráulica 300T (PRE-003). Vencimento do ciclo de 7 dias atingido.',
+        nextStatus: 'Aberta',
+      },
+    ],
+  },
+  {
+    id: 'os-155',
+    code: 'OS-2024-0155',
+    equipment: 'Torno CNC Usinagem 02',
+    equipmentCode: 'TNC-002',
+    sector: 'Usinagem Pesada',
+    location: 'Bloco C - Célula 03',
+    category: 'Preditiva / Vibração',
+    type: 'Preditiva',
+    origin: 'preditiva_programada',
+    priority: 'Média',
+    status: 'Em Andamento',
+    technician: 'Roberto Santos',
+    requester: 'Programação Preditiva (TNC-002)',
+    requesterSector: 'Engenharia de Manutenção',
+    description:
+      'Análise de vibração espectral FFT e termografia nos rolamentos do fuso eixo Z e motor de avanço.',
+    openedAt: '04/09/2024 08:00',
+    dueAt: '04/09/2024 16:00',
+    scheduledFor: 'Hoje às 14:00',
+    relativeTime: 'há 3h',
+    isOverdue: false,
+    photoUrl: 'https://img.usecurling.com/p/600/400?q=cnc%20lathe%20spindle',
+    totalTimeMinutes: 45,
+    programmedDetails: {
+      planId: 'sch-tnc-01',
+      planTitle: 'Coleta Espectral de Vibração FFT e Termografia',
+      equipmentId: 'eq-104',
+      equipmentCode: 'TNC-002',
+      equipmentName: 'Torno CNC Usinagem 02',
+      frequency: 'Mensal',
+      lastExecution: '04/08/2024',
+      nextExecution: '04/09/2024',
+      responsible: 'Roberto Santos (Mecatrônica)',
+      technicalNotes:
+        'Aferir velocidade RMS (mm/s) e aceleração de pico nos mancais dianteiro e traseiro do fuso.',
+      generatedAutomatically: true,
+      checklistItemsCount: 6,
+    },
+    materials: [],
+    timeEntries: [
+      {
+        id: 'time-pred-1',
+        technician: 'Roberto Santos',
+        role: 'Técnico Mecatrônico',
+        date: '04/09/2024',
+        startTime: '08:30',
+        endTime: '09:15',
+        durationMinutes: 45,
+        notes: 'Posicionamento de acelerômetros triaxiais magnéticos e coleta em 4500 RPM.',
+      },
+    ],
+    attachments: [
+      {
+        id: 'att-pred-1',
+        name: 'espectro_fft_eixoZ_0409.pdf',
+        size: '1.6 MB',
+        type: 'pdf',
+        url: '#',
+        uploadedAt: '04/09/2024 09:15',
+        uploadedBy: 'Roberto Santos',
+      },
+    ],
+    history: [
+      {
+        id: 'hist-155-1',
+        timestamp: '04/09/2024 08:00',
+        author: 'Disparo Programado de Ativo',
+        authorRole: 'Sistema PCM Automático',
+        action: 'Geração Automática de OS Preditiva',
+        details:
+          'Ordem de serviço gerada automaticamente pelo vencimento da periodicidade mensal do ativo Torno CNC 02.',
+        nextStatus: 'Aberta',
+      },
+      {
+        id: 'hist-155-2',
+        timestamp: '04/09/2024 08:30',
+        author: 'Roberto Santos',
+        authorRole: 'Técnico Mecatrônico',
+        action: 'Início da Coleta de Dados',
+        details: 'Assumiu a ordem preditiva e iniciou coleta de dados espectrais.',
+        previousStatus: 'Aberta',
+        nextStatus: 'Em Andamento',
+      },
+    ],
+  },
+  {
     id: 'os-149',
     code: 'OS-2024-0149',
     equipment: 'Subestação Principal 13.8kV',
@@ -832,6 +1070,7 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     location: 'Pátio Elétrico Externo',
     category: 'Elétrica / Média Tensão',
     type: 'Serviço de Terceiros',
+    origin: 'manual',
     priority: 'Alta',
     status: 'Aberta',
     technician: 'André Silveira (EletroPlanta)',
@@ -883,6 +1122,7 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     location: 'Casa de Caldeiras',
     category: 'Térmica / NR-13',
     type: 'Serviço de Terceiros',
+    origin: 'manual',
     priority: 'Alta',
     status: 'Aguardando Peça / Terceiro',
     technician: 'Paulo Fernando (Caldearia & Solda)',
@@ -956,6 +1196,7 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     location: 'Casa de Máquinas',
     category: 'Térmica / Refrigeração',
     type: 'Serviço de Terceiros',
+    origin: 'manual',
     priority: 'Média',
     status: 'Aberta',
     technician: 'Juliana Costa (RefrigeraSul)',
@@ -1008,6 +1249,7 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     location: 'Galpão 02 - Linha 1',
     category: 'Hidráulica',
     type: 'Serviço de Terceiros',
+    origin: 'manual',
     priority: 'Alta',
     status: 'Aberta',
     technician: 'Marcos Vinicius (Hidrotec)',
@@ -1060,6 +1302,7 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
     location: 'Armazém de Matéria-Prima',
     category: 'Mecânica / Elevação',
     type: 'Corretiva Emergencial',
+    origin: 'manual',
     priority: 'Crítica',
     status: 'Aberta',
     requester: 'Valdir Santos',
@@ -1153,55 +1396,192 @@ export const MOCK_CRITICAL_EQUIPMENT: Equipment[] = [
 // Orders alias for legacy /ordens-de-servico
 export const MOCK_ORDERS_MODULE = MOCK_RECENT_OS
 
-// Equipment List for /equipamentos
+// Equipment List for /equipamentos with linked recurring maintenance schedules
 export const MOCK_EQUIPMENT_LIST: Equipment[] = [
   {
     id: 'eq-101',
     code: 'PRE-003',
     name: 'Prensa Hidráulica 300T',
     sector: 'Estamparia A',
+    location: 'Galpão 02 - Linha 1',
+    category: 'Hidráulica Pesada',
     criticality: 'Alta',
     availability: 62,
     status: 'Em Manutenção',
     lastMaintenance: '01/09/2024',
-    nextScheduled: '10/09/2024',
+    nextScheduled: '04/09/2024 (Hoje)',
     qrCode: 'PCM-QR-PRE003',
+    schedules: [
+      {
+        id: 'sch-pre-01',
+        equipmentId: 'eq-101',
+        equipmentCode: 'PRE-003',
+        equipmentName: 'Prensa Hidráulica 300T',
+        title: 'Inspeção Semanal do Sistema Hidráulico',
+        type: 'Preventiva',
+        frequency: 'Semanal',
+        lastExecution: '28/08/2024',
+        nextExecution: '04/09/2024',
+        responsible: 'Lucas Pereira',
+        technicalNotes:
+          'Checar pressão no manômetro principal (210 bar), folga de guias e reaperto de mangueiras flexíveis.',
+        active: true,
+        checklistCount: 14,
+        lastGeneratedWorkOrderId: 'os-154',
+        status: 'Atrasado',
+      },
+      {
+        id: 'sch-pre-02',
+        equipmentId: 'eq-101',
+        equipmentCode: 'PRE-003',
+        equipmentName: 'Prensa Hidráulica 300T',
+        title: 'Termografia e Análise de Óleo Hidráulico',
+        type: 'Preditiva',
+        frequency: 'Mensal',
+        lastExecution: '15/08/2024',
+        nextExecution: '15/09/2024',
+        responsible: 'Roberto Santos',
+        technicalNotes:
+          'Coleta de amostra de 500ml de óleo para contagem de partículas ISO 4406 e medição infravermelha.',
+        active: true,
+        checklistCount: 5,
+        status: 'Em Dia',
+      },
+    ],
   },
   {
     id: 'eq-102',
     code: 'CMP-004',
     name: 'Compressor Parafuso 75CV',
     sector: 'Central de Ar / Utilidades',
+    location: 'Central de Ar Comprimido',
+    category: 'Mecânica / Térmica',
     criticality: 'Alta',
     availability: 78,
     status: 'Atenção',
     lastMaintenance: '28/08/2024',
     nextScheduled: '08/09/2024',
     qrCode: 'PCM-QR-CMP004',
+    schedules: [
+      {
+        id: 'sch-cmp-01',
+        equipmentId: 'eq-102',
+        equipmentCode: 'CMP-004',
+        equipmentName: 'Compressor Parafuso 75CV',
+        title: 'Troca de Filtros e Lubrificação Geral',
+        type: 'Preventiva',
+        frequency: 'Mensal',
+        lastExecution: '08/08/2024',
+        nextExecution: '08/09/2024',
+        responsible: 'Carlos Mendes',
+        technicalNotes:
+          'Substituição de filtro de ar, filtro de óleo e elemento separador ar/óleo.',
+        active: true,
+        checklistCount: 22,
+        status: 'Próximo do Vencimento',
+      },
+      {
+        id: 'sch-cmp-02',
+        equipmentId: 'eq-102',
+        equipmentCode: 'CMP-004',
+        equipmentName: 'Compressor Parafuso 75CV',
+        title: 'Inspeção Ultrassônica de Mancais',
+        type: 'Preditiva',
+        frequency: 'Bimestral',
+        lastExecution: '10/07/2024',
+        nextExecution: '10/09/2024',
+        responsible: 'Carlos Mendes',
+        technicalNotes:
+          'Ultrassom acústico na unidade compressora para detectar atrito preliminar.',
+        active: true,
+        checklistCount: 4,
+        status: 'Em Dia',
+      },
+    ],
   },
   {
     id: 'eq-103',
     code: 'EST-007',
     name: 'Esteira Transportadora Principal',
     sector: 'Linha de Montagem 02',
+    location: 'Linha 02 - Montagem Final',
+    category: 'Mecânica / Movimentação',
     criticality: 'Média',
     availability: 94,
     status: 'Operacional',
     lastMaintenance: '04/09/2024',
     nextScheduled: '18/09/2024',
     qrCode: 'PCM-QR-EST007',
+    schedules: [
+      {
+        id: 'sch-est-01',
+        equipmentId: 'eq-103',
+        equipmentCode: 'EST-007',
+        equipmentName: 'Esteira Transportadora Principal',
+        title: 'Revisão Quinzenal de Correia e Mancais',
+        type: 'Preventiva',
+        frequency: 'Quinzenal',
+        lastExecution: '18/08/2024',
+        nextExecution: '02/09/2024',
+        responsible: 'Lucas Pereira',
+        technicalNotes:
+          'Aferição de estiramento da correia e engraxamento dos mancais oscilantes com Graxa EP2.',
+        active: true,
+        checklistCount: 8,
+        lastGeneratedWorkOrderId: 'os-144',
+        status: 'Atrasado',
+      },
+    ],
   },
   {
     id: 'eq-104',
     code: 'TNC-002',
     name: 'Torno CNC Usinagem 02',
     sector: 'Usinagem Pesada',
+    location: 'Bloco C - Célula 03',
+    category: 'Usinagem / CNC',
     criticality: 'Alta',
     availability: 71,
     status: 'Atenção',
     lastMaintenance: '25/08/2024',
-    nextScheduled: '12/09/2024',
+    nextScheduled: '04/09/2024 (Hoje)',
     qrCode: 'PCM-QR-TNC002',
+    schedules: [
+      {
+        id: 'sch-tnc-01',
+        equipmentId: 'eq-104',
+        equipmentCode: 'TNC-002',
+        equipmentName: 'Torno CNC Usinagem 02',
+        title: 'Coleta Espectral de Vibração FFT e Termografia',
+        type: 'Preditiva',
+        frequency: 'Mensal',
+        lastExecution: '04/08/2024',
+        nextExecution: '04/09/2024',
+        responsible: 'Roberto Santos',
+        technicalNotes: 'Medição nos eixos X, Y, Z do cabeçote e placa de fixação.',
+        active: true,
+        checklistCount: 6,
+        lastGeneratedWorkOrderId: 'os-155',
+        status: 'Próximo do Vencimento',
+      },
+      {
+        id: 'sch-tnc-02',
+        equipmentId: 'eq-104',
+        equipmentCode: 'TNC-002',
+        equipmentName: 'Torno CNC Usinagem 02',
+        title: 'Revisão de Guias Lineares e Barramento',
+        type: 'Preventiva',
+        frequency: 'Trimestral',
+        lastExecution: '01/06/2024',
+        nextExecution: '12/09/2024',
+        responsible: 'Roberto Santos',
+        technicalNotes:
+          'Limpeza de raspadores de cavaco e recarga da bomba automática de óleo de barramento ISO 68.',
+        active: true,
+        checklistCount: 12,
+        status: 'Em Dia',
+      },
+    ],
   },
 ]
 
@@ -1859,16 +2239,16 @@ export const MOCK_INDICATORS: IndicatorMetric[] = [
 // Navigation counter badge for system modules
 export const MOCK_NAV_COUNTS: Record<string, number | null> = {
   '/': null,
-  '/chamados-os': 12,
-  '/ordens-de-servico': 12,
+  '/chamados-os': 14,
+  '/ordens-de-servico': 14,
   '/calendario': 4,
   '/planejamento': 4,
   '/estoque': 3,
-  '/preventivas': 3,
+  '/preventivas': null,
   '/qr-code': null,
   '/relatorios': null,
   '/administracao': null,
   '/configuracoes': null,
-  '/equipamentos': null,
+  '/equipamentos': 4,
   '/indicadores': null,
 }

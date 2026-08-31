@@ -17,6 +17,12 @@ import {
   Building2,
   CalendarDays,
   ShieldCheck,
+  Activity,
+  Cpu,
+  History,
+  Tag,
+  Repeat,
+  Info,
 } from 'lucide-react'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -59,6 +65,15 @@ export default function DetalheOS() {
   const isCritical = order.priority === 'Crítica' || order.isCritical
   const isOverdue = order.isOverdue
   const isThirdParty = order.type === 'Serviço de Terceiros' || Boolean(order.thirdPartyDetails)
+  const isPreventiva = order.type === 'Preventiva'
+  const isPreditiva = order.type === 'Preditiva'
+  const isProgrammed =
+    Boolean(order.programmedDetails) ||
+    order.origin === 'preventiva_programada' ||
+    order.origin === 'preditiva_programada' ||
+    order.origin === 'ativo_recorrente'
+  const isFromAsset =
+    order.origin === 'ativo_recorrente' || Boolean(order.programmedDetails?.generatedAutomatically)
 
   // Status transition handler
   const handleStatusChange = (newStatus: OSStatus) => {
