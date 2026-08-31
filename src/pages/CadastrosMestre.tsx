@@ -24,6 +24,8 @@ import {
 } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
+import { ExportPdfButton } from '@/components/relatorios/ExportPdfButton'
+import { exportReportToPdf, getSectorReportData } from '@/data/relatoriosService'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { LabelPrintModal, IndustrialLabelData } from '@/components/common/IndustrialLabel'
@@ -573,6 +575,71 @@ export default function CadastrosMestre() {
         badgeText={`${assets.length} Ativos • ${sectors.length} Setores • 11 Módulos Mestres`}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
+            <ExportPdfButton
+              variant="outline"
+              label="Exportar PDF de Setores"
+              onExport={() => {
+                const reportItems = getSectorReportData({
+                  searchTerm: searchQuery,
+                })
+                const tableRows = reportItems
+                  .map(
+                    (row) => `
+                    <tr>
+                      <td class="mono bold" style="color: #E63946;">${row.sectorCode}</td>
+                      <td class="bold">${row.sectorName}</td>
+                      <td>${row.manager}</td>
+                      <td class="text-center bold">${row.assetsCount} máquinas</td>
+                      <td class="text-center bold" style="color: #166534; background: #f0fdf4;">${row.osAtendidas}</td>
+                      <td class="text-center bold" style="color: #92400e; background: #fffbeb;">${row.osEmAndamento}</td>
+                      <td class="text-center bold" style="color: #991b1b; background: #fef2f2;">${row.osAbertas}</td>
+                      <td class="text-center mono bold">${row.osTotal}</td>
+                    </tr>
+                  `,
+                  )
+                  .join('')
+
+                exportReportToPdf({
+                  meta: {
+                    title: 'Relatório Oficial de Setores & Células Fabris',
+                    subtitle:
+                      'Estrutura operacional, gestão e volumetria de ordens de serviço por área',
+                    code: `REL-SET-${new Date().toISOString().slice(0, 10)}`,
+                    filterSummary: [searchQuery ? `Filtro: "${searchQuery}"` : 'Todos os Setores'],
+                  },
+                  summaryKpis: [
+                    { label: 'Setores Mapeados', value: reportItems.length, color: '#0284c7' },
+                    {
+                      label: 'OS Atendidas',
+                      value: reportItems.reduce((a, b) => a + b.osAtendidas, 0),
+                      color: '#16a34a',
+                    },
+                    {
+                      label: 'OS em Aberto',
+                      value: reportItems.reduce((a, b) => a + b.osAbertas, 0),
+                      color: '#dc2626',
+                    },
+                  ],
+                  htmlTableContent: `
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Código</th>
+                          <th>Setor Fabril</th>
+                          <th>Responsável</th>
+                          <th class="text-center">Máquinas</th>
+                          <th class="text-center">OS Atendidas</th>
+                          <th class="text-center">OS em Andamento</th>
+                          <th class="text-center">OS Abertas</th>
+                          <th class="text-center">Total OS</th>
+                        </tr>
+                      </thead>
+                      <tbody>${tableRows}</tbody>
+                    </table>
+                  `,
+                })
+              }}
+            />
             <button
               type="button"
               onClick={() => navigate('/qr-code?tab=etiquetas')}

@@ -24,6 +24,8 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { PageHeader } from '@/components/common/PageHeader'
+import { ExportPdfButton } from '@/components/relatorios/ExportPdfButton'
+import { exportReportToPdf, getCalendarReportData } from '@/data/relatoriosService'
 import {
   CalendarEvent,
   CalendarEventType,
@@ -471,6 +473,75 @@ export default function Calendario() {
         shift={`Turno Fábrica: ${currentShiftSummary}`}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
+            <ExportPdfButton
+              variant="outline"
+              label="Exportar PDF do Cronograma"
+              onExport={() => {
+                const reportItems = getCalendarReportData({
+                  periodType: viewMode === 'dia' ? 'dia' : viewMode === 'semana' ? 'semana' : 'mes',
+                  referenceDate: currentDateStr,
+                })
+
+                const tableRows = reportItems
+                  .map(
+                    (row) => `
+                    <tr>
+                      <td class="mono bold">${row.date}</td>
+                      <td class="bold">${row.time}</td>
+                      <td>
+                        <div class="bold">${row.event.title}</div>
+                        <div style="font-size: 8.5px; color: #64748b;">${row.equipmentName} • ${row.event.sector || 'Geral'}</div>
+                      </td>
+                      <td><span class="badge ${row.type.toLowerCase().includes('preventiva') ? 'badge-blue' : row.type.toLowerCase().includes('corretiva') ? 'badge-red' : 'badge-purple'}">${row.type}</span></td>
+                      <td><span class="badge ${row.status === 'Concluído' ? 'badge-green' : 'badge-amber'}">${row.status}</span></td>
+                      <td class="bold">${row.responsible}</td>
+                    </tr>
+                  `,
+                  )
+                  .join('')
+
+                exportReportToPdf({
+                  meta: {
+                    title: 'Relatório Oficial de Calendário & Cronograma',
+                    subtitle: `Programação de intervenções operacionais e manutenções (${currentDateStr})`,
+                    code: `REL-CAL-${new Date().toISOString().slice(0, 10)}`,
+                    filterSummary: [
+                      `Modo de Visão: ${viewMode.toUpperCase()}`,
+                      `Data Base: ${currentDateStr}`,
+                    ],
+                  },
+                  summaryKpis: [
+                    { label: 'Total no Período', value: reportItems.length, color: '#0284c7' },
+                    {
+                      label: 'Preventivas',
+                      value: reportItems.filter((i) => i.type.includes('Preventiva')).length,
+                      color: '#16a34a',
+                    },
+                    {
+                      label: 'Concluídas',
+                      value: reportItems.filter((i) => i.status === 'Concluído').length,
+                      color: '#d97706',
+                    },
+                  ],
+                  htmlTableContent: `
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Data</th>
+                          <th>Horário</th>
+                          <th>Atividade / Equipamento</th>
+                          <th>Tipo</th>
+                          <th>Status</th>
+                          <th>Responsável</th>
+                        </tr>
+                      </thead>
+                      <tbody>${tableRows}</tbody>
+                    </table>
+                  `,
+                })
+              }}
+            />
+
             {/* Configure Factory Shifts Button */}
             <button
               type="button"

@@ -27,6 +27,8 @@ import {
 import { PageHeader } from '@/components/common/PageHeader'
 import { Chip } from '@/components/common/Chip'
 import { StatCard } from '@/components/common/StatCard'
+import { ExportPdfButton } from '@/components/relatorios/ExportPdfButton'
+import { exportReportToPdf, getStockReportData } from '@/data/relatoriosService'
 import { stockStore, StockMovement, PurchaseRequest, PurchasePriority } from '@/data/estoqueStore'
 import { StockItem, MOCK_WORK_ORDERS } from '@/data/mockData'
 import { useToast } from '@/hooks/use-toast'
@@ -256,6 +258,83 @@ export default function Estoque() {
         badgeText={`${belowMinItems.length} Alertas de Saldo Mínimo`}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
+            <ExportPdfButton
+              variant="outline"
+              label="Exportar PDF do Estoque"
+              onExport={() => {
+                const reportItems = getStockReportData({
+                  category: categoryFilter,
+                  status: statusFilter === 'critical_or_low' ? 'low' : 'todos',
+                  searchTerm: searchQuery,
+                })
+
+                const tableRows = reportItems
+                  .map(
+                    (row) => `
+                    <tr>
+                      <td class="mono bold" style="color: #E63946;">${row.item.code}</td>
+                      <td>
+                        <div class="bold">${row.item.name}</div>
+                        <div style="font-size: 8.5px; color: #64748b;">${row.item.category} • ${row.item.location}</div>
+                      </td>
+                      <td>${row.item.category}</td>
+                      <td><span class="mono bold">${row.item.location}</span></td>
+                      <td class="text-center mono bold" style="${row.item.quantity < row.item.minQuantity ? 'color: #c53030; background: #fff5f5;' : ''}">${row.item.quantity} ${row.item.unit}</td>
+                      <td class="text-center mono bold" style="color: #64748b;">${row.item.minQuantity} ${row.item.unit}</td>
+                      <td><span class="badge ${row.statusType === 'critical' ? 'badge-red' : row.statusType === 'low' ? 'badge-amber' : 'badge-green'}">${row.statusLabel}</span></td>
+                      <td class="text-center mono bold" style="color: ${row.suggestedPurchase > 0 ? '#c53030' : '#166534'};">${row.suggestedPurchase > 0 ? `+${row.suggestedPurchase} ${row.item.unit}` : 'Abastecido'}</td>
+                    </tr>
+                  `,
+                  )
+                  .join('')
+
+                exportReportToPdf({
+                  meta: {
+                    title: 'Relatório Oficial de Estoque & Almoxarifado',
+                    subtitle:
+                      'Extração instantânea do saldo físico e ponto de pedido dos sobressalentes',
+                    code: `REL-EST-${new Date().toISOString().slice(0, 10)}`,
+                    filterSummary: [
+                      categoryFilter !== 'todas'
+                        ? `Categoria: ${categoryFilter}`
+                        : 'Todas as Categorias',
+                      statusFilter !== 'todos' ? `Status: ${statusFilter}` : 'Todos os Níveis',
+                      searchQuery ? `Busca: "${searchQuery}"` : 'Sem busca textual',
+                    ],
+                  },
+                  summaryKpis: [
+                    { label: 'Itens Catalogados', value: reportItems.length, color: '#0284c7' },
+                    {
+                      label: 'Estoque Crítico / Baixo',
+                      value: reportItems.filter((i) => i.statusType !== 'normal').length,
+                      color: '#dc2626',
+                    },
+                    {
+                      label: 'Unidades em Armazém',
+                      value: reportItems.reduce((a, b) => a + b.item.quantity, 0),
+                      color: '#16a34a',
+                    },
+                  ],
+                  htmlTableContent: `
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Código</th>
+                          <th>Peça / Especificação</th>
+                          <th>Categoria</th>
+                          <th>Localização</th>
+                          <th class="text-center">Saldo Atual</th>
+                          <th class="text-center">Mínimo</th>
+                          <th>Status</th>
+                          <th class="text-center">Sugestão Compra</th>
+                        </tr>
+                      </thead>
+                      <tbody>${tableRows}</tbody>
+                    </table>
+                  `,
+                })
+              }}
+            />
             <button
               type="button"
               onClick={() => setIsPurchaseModalOpen(true)}

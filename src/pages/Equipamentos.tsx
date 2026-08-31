@@ -52,6 +52,8 @@ import {
 import { AssetModal } from '@/components/cadastros/AssetModal'
 import { MachineModelModal } from '@/components/cadastros/MachineModelModal'
 import { QrCodeDisplay } from '@/components/common/QrCodeDisplay'
+import { ExportPdfButton } from '@/components/relatorios/ExportPdfButton'
+import { exportReportToPdf, getEquipmentReportData } from '@/data/relatoriosService'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -404,7 +406,85 @@ export default function Equipamentos() {
         subtitle="Base mestre de máquinas, modelos vinculados, peças sobressalentes, dados técnicos e preventivas"
         badgeText={`${equipmentList.length} Ativos Monitorados`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <ExportPdfButton
+              variant="outline"
+              label="Exportar Relatório PDF"
+              onExport={() => {
+                const reportItems = getEquipmentReportData({
+                  sector: sectorFilter,
+                  searchTerm,
+                })
+                const tableRows = reportItems
+                  .map(
+                    (row) => `
+                    <tr>
+                      <td class="mono bold" style="color: #E63946;">${row.equipment.code}</td>
+                      <td>
+                        <div class="bold">${row.equipment.name}</div>
+                        <div style="font-size: 8.5px; color: #64748b;">${row.modelName}</div>
+                      </td>
+                      <td>${row.equipment.sector}</td>
+                      <td><span class="badge ${row.equipment.criticality === 'Alta' ? 'badge-red' : 'badge-gray'}">${row.equipment.criticality}</span></td>
+                      <td style="font-size: 8.5px;">${row.partsCount} peças vinculadas</td>
+                      <td class="text-center bold" style="color: #166534; background: #f0fdf4;">${row.osAtendidas}</td>
+                      <td class="text-center bold" style="color: #92400e; background: #fffbeb;">${row.osEmAndamento}</td>
+                      <td class="text-center bold" style="color: #991b1b; background: #fef2f2;">${row.osAbertas}</td>
+                      <td class="text-center mono bold">${row.osTotal}</td>
+                    </tr>
+                  `,
+                  )
+                  .join('')
+
+                exportReportToPdf({
+                  meta: {
+                    title: 'Relatório Oficial de Equipamentos & Ativos',
+                    subtitle: 'Extração instantânea do parque de máquinas e status de manutenções',
+                    code: `REL-EQP-${new Date().toISOString().slice(0, 10)}`,
+                    filterSummary: [
+                      sectorFilter !== 'all' ? `Setor: ${sectorFilter}` : 'Todos os Setores',
+                      searchTerm ? `Filtro: "${searchTerm}"` : 'Sem busca textual',
+                    ],
+                  },
+                  summaryKpis: [
+                    { label: 'Total de Ativos', value: reportItems.length, color: '#0284c7' },
+                    {
+                      label: 'OS Atendidas',
+                      value: reportItems.reduce((a, b) => a + b.osAtendidas, 0),
+                      color: '#16a34a',
+                    },
+                    {
+                      label: 'OS em Andamento',
+                      value: reportItems.reduce((a, b) => a + b.osEmAndamento, 0),
+                      color: '#d97706',
+                    },
+                    {
+                      label: 'OS Abertas',
+                      value: reportItems.reduce((a, b) => a + b.osAbertas, 0),
+                      color: '#dc2626',
+                    },
+                  ],
+                  htmlTableContent: `
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Tag</th>
+                          <th>Equipamento / Modelo</th>
+                          <th>Setor</th>
+                          <th>Criticidade</th>
+                          <th>Peças Homologadas</th>
+                          <th class="text-center">OS Atendidas</th>
+                          <th class="text-center">OS em Andamento</th>
+                          <th class="text-center">OS Abertas</th>
+                          <th class="text-center">Total OS</th>
+                        </tr>
+                      </thead>
+                      <tbody>${tableRows}</tbody>
+                    </table>
+                  `,
+                })
+              }}
+            />
             <button
               type="button"
               onClick={() => {
