@@ -12,8 +12,15 @@ import {
   Trash2,
   Sparkles,
   Copy,
+  Printer,
+  Eye,
 } from 'lucide-react'
 import { QrCodeDisplay } from '@/components/common/QrCodeDisplay'
+import {
+  IndustrialLabel,
+  LabelPrintModal,
+  IndustrialLabelData,
+} from '@/components/common/IndustrialLabel'
 import { useToast } from '@/hooks/use-toast'
 import {
   Equipment,
@@ -47,6 +54,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
   const [activeTab, setActiveTab] = useState<'geral' | 'modelo' | 'tecnico' | 'preventivas'>(
     'geral',
   )
+  const [isLabelPreviewOpen, setIsLabelPreviewOpen] = useState(false)
 
   // Basic Info
   const [code, setCode] = useState('')
@@ -300,6 +308,22 @@ export const AssetModal: React.FC<AssetModalProps> = ({
   if (!isOpen) return null
 
   const selectedModelObj = modelsList.find((m) => m.id === modelId)
+  const selectedSectorObj = sectorsList.find((s) => s.id === sectorId)
+  const selectedLocationObj = locationsList.find((l) => l.id === locationId)
+
+  const labelData: IndustrialLabelData = {
+    qrCode: qrCode.trim() || `PCM-QR-${(code || 'ATV').replace(/[^A-Z0-9]/gi, '')}`,
+    code: code.trim().toUpperCase() || 'ATV-NOVO',
+    name: name.trim() || 'Novo Ativo Fabril',
+    modelName: selectedModelObj?.name,
+    modelManufacturer: selectedModelObj?.manufacturer,
+    sector: selectedSectorObj?.name,
+    location: selectedLocationObj?.name,
+    category,
+    serialNumber,
+    voltage,
+    power,
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm overflow-y-auto animate-in fade-in">
@@ -772,32 +796,56 @@ export const AssetModal: React.FC<AssetModalProps> = ({
           {/* TAB 4: QR CODE E PREVENTIVAS */}
           {activeTab === 'preventivas' && (
             <div className="space-y-4 animate-in fade-in">
-              {/* QR Code Section: Visual Display + Manual Input + Generator Button */}
-              <div className="p-4 rounded-xl bg-muted/30 border border-border">
-                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-border/70">
-                  <QrIcon size={16} className="text-[#E63946]" />
-                  <span className="font-condensed font-bold text-xs uppercase tracking-wider text-foreground">
-                    Identificação Visual & Etiqueta QR Code do Ativo
-                  </span>
+              {/* QR Code Section: Visual Display + Manual Input + Generator + PRINT LABEL ACTION */}
+              <div className="p-4 rounded-xl bg-muted/30 border border-border space-y-3.5">
+                <div className="flex items-center justify-between border-b border-border/70 pb-2">
+                  <div className="flex items-center gap-2">
+                    <QrIcon size={16} className="text-[#E63946]" />
+                    <span className="font-condensed font-bold text-xs uppercase tracking-wider text-foreground">
+                      Identificação Física & Etiqueta QR Code do Ativo
+                    </span>
+                  </div>
+
+                  {/* High visibility Quick Print Button */}
+                  <button
+                    type="button"
+                    onClick={() => setIsLabelPreviewOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider transition-all shadow-sm"
+                  >
+                    <Printer size={13} />
+                    Imprimir Etiqueta
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-                  {/* Left: Visual QR Code Display */}
-                  <div className="md:col-span-5 flex flex-col items-center justify-center p-3 rounded-lg bg-card/60 border border-border/70">
-                    <QrCodeDisplay
-                      value={qrCode || `PCM-QR-${(code || 'ATV').replace(/[^A-Z0-9]/gi, '')}`}
-                      size={120}
-                      showActions={false}
-                      assetCode={code}
-                      assetName={name || 'Ativo Fabril'}
+                  {/* Left: Industrial Physical Label Preview in Tab */}
+                  <div className="md:col-span-5 flex flex-col items-center justify-center p-2 rounded-lg bg-card/80 border border-border">
+                    <div className="w-full flex items-center justify-between text-[10px] text-muted-foreground font-condensed uppercase font-bold mb-1.5 px-1">
+                      <span>Prévia da Etiqueta Industrial</span>
+                      <span className="text-[#E63946]">5x3 cm</span>
+                    </div>
+
+                    <IndustrialLabel
+                      data={labelData}
+                      compact={true}
+                      showCutBorder={true}
+                      className="shadow-sm"
                     />
+
+                    <button
+                      type="button"
+                      onClick={() => setIsLabelPreviewOpen(true)}
+                      className="mt-2 text-[11px] font-condensed font-bold uppercase text-[#E63946] hover:underline inline-flex items-center gap-1"
+                    >
+                      <Eye size={12} /> Ampliar & Pré-visualizar Impressão
+                    </button>
                   </div>
 
                   {/* Right: Manual Input + Action Buttons */}
                   <div className="md:col-span-7 space-y-3 text-xs">
                     <div>
                       <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
-                        Código do QR Code (Manual ou Gerado) *
+                        Código do QR Code (Manual ou Gerado Automaticamente) *
                       </label>
                       <input
                         type="text"
@@ -807,7 +855,8 @@ export const AssetModal: React.FC<AssetModalProps> = ({
                         className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs font-mono font-bold focus:ring-2 focus:ring-[#E63946] focus:outline-none"
                       />
                       <p className="text-[10px] text-muted-foreground mt-1 font-sans">
-                        Identificador único escaneável pelo operador no chão de fábrica.
+                        Identificador único escaneável pronto para impressão física e colagem nas
+                        máquinas.
                       </p>
                     </div>
 
@@ -815,19 +864,29 @@ export const AssetModal: React.FC<AssetModalProps> = ({
                       <button
                         type="button"
                         onClick={handleGenerateQrCode}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider transition-all shadow-sm"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-card hover:bg-muted border border-border text-foreground text-xs font-condensed font-bold uppercase tracking-wider transition-colors"
                       >
-                        <Sparkles size={13} />
-                        Gerar QR Code
+                        <Sparkles size={13} className="text-[#E63946]" />
+                        Gerar Novo Código
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setIsLabelPreviewOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider transition-all shadow-sm"
+                      >
+                        <Printer size={13} />
+                        Imprimir Etiqueta
                       </button>
 
                       <button
                         type="button"
                         onClick={handleCopyForPrint}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-card hover:bg-muted border border-border text-foreground text-xs font-condensed font-bold uppercase tracking-wider transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-card hover:bg-muted border border-border text-muted-foreground hover:text-foreground text-xs font-condensed font-bold uppercase tracking-wider transition-colors"
+                        title="Copiar texto do QR"
                       >
                         <Copy size={13} />
-                        Copiar para Impressão
+                        Copiar
                       </button>
                     </div>
                   </div>
@@ -995,6 +1054,13 @@ export const AssetModal: React.FC<AssetModalProps> = ({
           </div>
         </form>
       </div>
+
+      {/* Label Print Modal */}
+      <LabelPrintModal
+        isOpen={isLabelPreviewOpen}
+        onClose={() => setIsLabelPreviewOpen(false)}
+        data={labelData}
+      />
     </div>
   )
 }

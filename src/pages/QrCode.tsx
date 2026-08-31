@@ -19,6 +19,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Chip } from '@/components/common/Chip'
 import { QrCodeDisplay } from '@/components/common/QrCodeDisplay'
+import {
+  IndustrialLabel,
+  LabelPrintModal,
+  IndustrialLabelData,
+} from '@/components/common/IndustrialLabel'
 import { MOCK_EQUIPMENT_LIST, Equipment } from '@/data/mockData'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
@@ -32,6 +37,10 @@ export default function QrCode() {
   const [activeTab, setActiveTab] = useState<'scanner' | 'tags' | 'etiquetas'>(
     initialSearch ? 'etiquetas' : 'scanner',
   )
+  const [selectedLabelForModal, setSelectedLabelForModal] = useState<IndustrialLabelData | null>(
+    null,
+  )
+  const [selectedForBatch, setSelectedForBatch] = useState<string[]>([])
   const [scannedCode, setScannedCode] = useState<string | null>(
     initialSearch
       ? MOCK_EQUIPMENT_LIST.find(
@@ -82,7 +91,238 @@ export default function QrCode() {
   }
 
   const handlePrintAllLabels = () => {
-    window.print()
+    // Open a multi-label dedicated print layout popup with high-contrast labels
+    const printWindow = window.open('', '_blank', 'width=800,height=900')
+    const itemsToPrint =
+      selectedForBatch.length > 0
+        ? filteredEquipments.filter((eq) => selectedForBatch.includes(eq.id))
+        : filteredEquipments
+
+    if (printWindow) {
+      const labelsHtml = itemsToPrint
+        .map((eq) => {
+          const effectiveQr = eq.qrCode || `PCM-QR-${eq.code}`
+          const machineId = eq.modelName
+            ? `${eq.modelName}${eq.modelManufacturer ? ` (${eq.modelManufacturer})` : ''}`
+            : eq.category || 'Ativo Fabril'
+          const sectorInfo = `${eq.sector}${eq.location ? ` - ${eq.location}` : ''}`
+
+          // We generate an SVG qr code URL/inline
+          return `
+          <div class="industrial-label">
+            <div class="label-header">
+              <span class="brand">PCM DICORPO</span>
+              <span class="badge">ETIQUETA DE ATIVO</span>
+            </div>
+            <div class="label-body">
+              <div class="qr-box">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(
+                  effectiveQr,
+                )}" alt="${effectiveQr}" width="110" height="110" onerror="this.parentElement.innerHTML='<div style=\\'font-family:monospace;font-size:10px;font-weight:bold;text-align:center;padding:10px;\\'>${effectiveQr}</div>'" />
+              </div>
+              <div class="info-box">
+                <div class="tag-title">TAG / CÓDIGO</div>
+                <div class="tag-val">${eq.code}</div>
+                <div class="tag-title">DESCRIÇÃO DO ATIVO</div>
+                <div class="name-val">${eq.name}</div>
+                <div class="tag-title">MÁQUINA / MODELO</div>
+                <div class="model-val">${machineId}</div>
+                <div class="sector-val"><strong>Setor:</strong> ${sectorInfo}</div>
+              </div>
+            </div>
+            <div class="label-footer">
+              <span>${effectiveQr}</span>
+              <span>PLANTA 01</span>
+            </div>
+          </div>
+        `
+        })
+        .join('')
+
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html lang="pt-BR">
+          <head>
+            <meta charset="utf-8" />
+            <title>Impressão em Lote de Etiquetas - PCM Dicorpo (${itemsToPrint.length} itens)</title>
+            <style>
+              @page {
+                size: A4 portrait;
+                margin: 8mm;
+              }
+              * {
+                box-sizing: border-box;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
+              body {
+                margin: 0;
+                padding: 4mm;
+                background: #ffffff;
+                color: #000000;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+              }
+              .page-title {
+                text-align: center;
+                font-family: monospace;
+                font-size: 11px;
+                margin-bottom: 6mm;
+                border-bottom: 1px solid #ccc;
+                padding-bottom: 2mm;
+              }
+              .labels-grid {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 5mm;
+              }
+              .industrial-label {
+                border: 2px solid #000000;
+                border-radius: 4px;
+                padding: 3mm;
+                background: #ffffff;
+                page-break-inside: avoid;
+                break-inside: avoid;
+              }
+              .label-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                border-bottom: 1.5px solid #000000;
+                padding-bottom: 1.5mm;
+                margin-bottom: 2mm;
+                font-family: monospace;
+              }
+              .label-header .brand {
+                font-size: 11px;
+                font-weight: 900;
+                letter-spacing: 0.5px;
+              }
+              .label-header .badge {
+                font-size: 8px;
+                font-weight: 700;
+                text-transform: uppercase;
+                border: 1px solid #000;
+                padding: 1px 3px;
+                border-radius: 2px;
+              }
+              .label-body {
+                display: flex;
+                gap: 2.5mm;
+                align-items: center;
+              }
+              .qr-box {
+                flex-shrink: 0;
+                width: 30mm;
+                height: 30mm;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                border: 1px solid #000;
+                padding: 1mm;
+                background: #fff;
+              }
+              .qr-box img {
+                max-width: 100%;
+                max-height: 100%;
+                display: block;
+              }
+              .info-box {
+                flex: 1;
+                font-size: 9px;
+                line-height: 1.2;
+              }
+              .tag-title {
+                font-size: 7.5px;
+                font-family: monospace;
+                font-weight: 700;
+                color: #444;
+                text-transform: uppercase;
+              }
+              .tag-val {
+                font-family: monospace;
+                font-size: 13px;
+                font-weight: 900;
+                margin-bottom: 1mm;
+              }
+              .name-val {
+                font-size: 10.5px;
+                font-weight: 700;
+                margin-bottom: 1mm;
+                line-height: 1.2;
+              }
+              .model-val {
+                font-size: 8.5px;
+                color: #222;
+                margin-bottom: 1mm;
+              }
+              .sector-val {
+                font-size: 8px;
+                color: #444;
+              }
+              .label-footer {
+                margin-top: 2mm;
+                padding-top: 1.5mm;
+                border-top: 1px dashed #000;
+                display: flex;
+                justify-content: space-between;
+                font-family: monospace;
+                font-size: 8px;
+                font-weight: 700;
+              }
+            </style>
+          </head>
+          <body>
+            <div class="page-title">PCM DICORPO • FOLHA DE ETIQUETAS INDUSTRIAIS (${itemsToPrint.length} ATIVOS) • IMPRESSÃO PARA RECORTE</div>
+            <div class="labels-grid">
+              ${labelsHtml}
+            </div>
+            <script>
+              window.onload = function() {
+                window.print();
+              };
+            </script>
+          </body>
+        </html>
+      `)
+      printWindow.document.close()
+    } else {
+      window.print()
+    }
+
+    toast({
+      title: 'Impressão em lote',
+      description: `Gerando folha de impressão para ${itemsToPrint.length} etiquetas.`,
+    })
+  }
+
+  const handleOpenLabelModal = (eq: Equipment) => {
+    setSelectedLabelForModal({
+      qrCode: eq.qrCode || `PCM-QR-${eq.code}`,
+      code: eq.code,
+      name: eq.name,
+      modelName: eq.modelName,
+      modelManufacturer: eq.modelManufacturer,
+      sector: eq.sector,
+      location: eq.location,
+      category: eq.category,
+      serialNumber: eq.serialNumber,
+      voltage: eq.voltage,
+      power: eq.power,
+    })
+  }
+
+  const toggleSelectForBatch = (id: string) => {
+    setSelectedForBatch((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    )
+  }
+
+  const handleSelectAllForBatch = () => {
+    if (selectedForBatch.length === filteredEquipments.length) {
+      setSelectedForBatch([])
+    } else {
+      setSelectedForBatch(filteredEquipments.map((eq) => eq.id))
+    }
   }
 
   return (
@@ -447,65 +687,121 @@ export default function QrCode() {
           </div>
         )}
 
-        {/* TAB 3: VISUALIZAR ETIQUETAS EM TAMANHO GRANDE (200px+) COM LAYOUT DE IMPRESSÃO */}
+        {/* TAB 3: VISUALIZAR ETIQUETAS EM TAMANHO PADRÃO INDUSTRIAL COM IMPRESSÃO INDIVIDUAL E EM LOTE */}
         {activeTab === 'etiquetas' && (
           <div className="space-y-5 animate-in fade-in">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-xl bg-muted/40 border border-border">
-              <div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-muted/40 border border-border">
+              <div className="space-y-1">
                 <h3 className="font-condensed text-base font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
                   <Printer size={18} className="text-[#E63946]" />
-                  Etiquetas para Impressão Industrial Térmica
+                  Etiquetas para Impressão Industrial e Colagem em Máquinas
                 </h3>
                 <p className="text-xs text-muted-foreground font-sans">
-                  Layout padronizado com fundo branco, bordas nítidas e QR Code em alta resolução
-                  (200px+).
+                  Layout de alta definição (5x3cm / 8x5cm), alto contraste preto e branco e bordas
+                  para recorte.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handlePrintAllLabels}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider shadow-sm transition-all self-start sm:self-auto"
-              >
-                <Printer size={15} />
-                Imprimir Todas (PDF / Térmica)
-              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSelectAllForBatch}
+                  className="px-3 py-2 rounded-lg border border-border hover:bg-muted text-foreground text-xs font-condensed font-bold uppercase tracking-wider transition-colors"
+                >
+                  {selectedForBatch.length === filteredEquipments.length
+                    ? 'Desmarcar Todos'
+                    : `Selecionar Todos (${filteredEquipments.length})`}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePrintAllLabels}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider shadow-sm transition-all"
+                >
+                  <Printer size={15} />
+                  {selectedForBatch.length > 0
+                    ? `Imprimir Selecionadas (${selectedForBatch.length})`
+                    : `Imprimir Todas (${filteredEquipments.length})`}
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-              {filteredEquipments.map((eq) => (
-                <div
-                  key={eq.id}
-                  className="bg-white text-black p-5 rounded-xl border-2 border-black shadow-md flex flex-col items-center text-center space-y-3"
-                >
-                  {/* Label Header */}
-                  <div className="w-full border-b-2 border-black pb-2 flex items-center justify-between">
-                    <span className="font-mono font-black text-xs tracking-wider uppercase">
-                      PCM DICORPO
-                    </span>
-                    <span className="font-mono font-bold text-xs px-2 py-0.5 border border-black rounded">
-                      {eq.code}
-                    </span>
-                  </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              {filteredEquipments.map((eq) => {
+                const isSelected = selectedForBatch.includes(eq.id)
+                const labelData: IndustrialLabelData = {
+                  qrCode: eq.qrCode || `PCM-QR-${eq.code}`,
+                  code: eq.code,
+                  name: eq.name,
+                  modelName: eq.modelName,
+                  modelManufacturer: eq.modelManufacturer,
+                  sector: eq.sector,
+                  location: eq.location,
+                  category: eq.category,
+                  serialNumber: eq.serialNumber,
+                  voltage: eq.voltage,
+                  power: eq.power,
+                }
 
-                  {/* QR Code Display in 200px */}
-                  <div className="py-2">
-                    <QrCodeDisplay
-                      value={eq.qrCode || `PCM-QR-${eq.code}`}
-                      size={200}
-                      showActions={true}
-                      assetCode={eq.code}
-                      assetName={eq.name}
-                      onOpenOs={() => handleOpenOsForEquipment(eq)}
-                    />
-                  </div>
+                return (
+                  <div
+                    key={eq.id}
+                    className={cn(
+                      'p-4 rounded-xl border transition-all flex flex-col justify-between gap-4 bg-card',
+                      isSelected
+                        ? 'border-[#E63946] ring-1 ring-[#E63946] bg-[#E63946]/5'
+                        : 'border-border hover:border-border/80',
+                    )}
+                  >
+                    {/* Top action bar */}
+                    <div className="flex items-center justify-between text-xs pb-2 border-b border-border/60">
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelectForBatch(eq.id)}
+                          className="w-4 h-4 rounded text-[#E63946] focus:ring-[#E63946] border-border"
+                        />
+                        <span className="font-mono font-bold text-foreground">{eq.code}</span>
+                      </label>
+                      <span className="text-[11px] font-mono text-muted-foreground">
+                        {eq.sector}
+                      </span>
+                    </div>
 
-                  {/* Label Footer */}
-                  <div className="w-full border-t border-dashed border-black pt-2 text-[10px] uppercase font-mono text-black/70 flex justify-between">
-                    <span>Setor: {eq.sector}</span>
-                    <span>Planta 01</span>
+                    {/* Industrial Label Component */}
+                    <div className="flex justify-center">
+                      <IndustrialLabel
+                        data={labelData}
+                        compact={false}
+                        showCutBorder={true}
+                        className="shadow-sm"
+                      />
+                    </div>
+
+                    {/* Label Card Actions */}
+                    <div className="flex items-center justify-between pt-2 border-t border-border/60 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenOsForEquipment(eq)}
+                        className="text-[11px] font-condensed font-bold uppercase text-[#E63946] hover:underline flex items-center gap-1"
+                      >
+                        <Wrench size={12} />
+                        Abrir OS
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenLabelModal(eq)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider shadow-sm transition-all"
+                      >
+                        <Printer size={13} />
+                        Imprimir Etiqueta
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         )}
@@ -524,6 +820,15 @@ export default function QrCode() {
           </span>
         </div>
       </div>
+
+      {/* Individual Label Print Modal */}
+      {selectedLabelForModal && (
+        <LabelPrintModal
+          isOpen={Boolean(selectedLabelForModal)}
+          onClose={() => setSelectedLabelForModal(null)}
+          data={selectedLabelForModal}
+        />
+      )}
     </div>
   )
 }

@@ -51,7 +51,7 @@ export const QrCodeDisplay: React.FC<QrCodeDisplayProps> = ({
 
   const handlePrint = () => {
     // Open a printable popup with focused thermal label layout
-    const printWindow = window.open('', '_blank', 'width=520,height=600')
+    const printWindow = window.open('', '_blank', 'width=560,height=650')
     if (printWindow) {
       const svgElement = containerRef.current?.querySelector('svg')
       const svgHtml = svgElement ? svgElement.outerHTML : ''
@@ -61,79 +61,136 @@ export const QrCodeDisplay: React.FC<QrCodeDisplayProps> = ({
         <html lang="pt-BR">
           <head>
             <meta charset="utf-8" />
-            <title>Etiqueta de Ativo - ${effectiveCode}</title>
+            <title>Etiqueta Industrial de Ativo - ${effectiveCode}</title>
             <style>
               @page {
-                size: 80mm 60mm;
-                margin: 0;
+                size: 80mm 50mm;
+                margin: 2mm;
+              }
+              * {
+                box-sizing: border-box;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
               }
               body {
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
                 margin: 0;
-                padding: 12px;
+                padding: 4mm;
                 display: flex;
-                flex-direction: column;
                 align-items: center;
                 justify-content: center;
+                min-height: 100vh;
                 background: #ffffff;
                 color: #000000;
               }
-              .label-card {
+              .industrial-label {
                 width: 100%;
-                max-width: 320px;
-                border: 2px solid #000;
-                border-radius: 8px;
-                padding: 12px;
-                text-align: center;
+                max-width: 76mm;
+                border: 2px solid #000000;
+                border-radius: 4px;
+                padding: 3mm;
+                background: #ffffff;
                 box-sizing: border-box;
               }
-              .header {
+              .label-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                border-bottom: 1.5px solid #000000;
+                padding-bottom: 1.5mm;
+                margin-bottom: 2mm;
+                font-family: monospace;
+              }
+              .label-header .brand {
                 font-size: 11px;
-                font-weight: 800;
-                letter-spacing: 1px;
+                font-weight: 900;
+                letter-spacing: 0.5px;
+              }
+              .label-header .badge {
+                font-size: 8px;
+                font-weight: 700;
                 text-transform: uppercase;
-                margin-bottom: 6px;
-                border-bottom: 1.5px solid #000;
-                padding-bottom: 4px;
+                border: 1px solid #000;
+                padding: 1px 3px;
+                border-radius: 2px;
+              }
+              .label-body {
+                display: flex;
+                gap: 2.5mm;
+                align-items: center;
               }
               .qr-box {
+                flex-shrink: 0;
+                width: 32mm;
+                height: 32mm;
                 display: flex;
+                align-items: center;
                 justify-content: center;
-                margin: 8px 0;
+                border: 1px solid #000;
+                padding: 1mm;
+                background: #fff;
               }
-              .code-text {
+              .qr-box svg {
+                width: 100%;
+                height: 100%;
+              }
+              .info-box {
+                flex: 1;
+                font-size: 9px;
+                line-height: 1.25;
+              }
+              .tag-title {
+                font-size: 7.5px;
+                font-family: monospace;
+                font-weight: 700;
+                color: #444;
+                text-transform: uppercase;
+              }
+              .tag-val {
                 font-family: monospace;
                 font-size: 13px;
+                font-weight: 900;
+                margin-bottom: 1.5mm;
+              }
+              .name-val {
+                font-size: 10.5px;
                 font-weight: 700;
-                margin-top: 4px;
-                word-break: break-all;
+                margin-bottom: 1.5mm;
+                line-height: 1.2;
               }
-              .asset-info {
-                font-size: 11px;
-                font-weight: 600;
-                margin-top: 4px;
-                color: #222;
-              }
-              .footer {
-                margin-top: 8px;
-                font-size: 9px;
-                text-transform: uppercase;
-                color: #555;
-                border-top: 1px dashed #888;
-                padding-top: 4px;
+              .label-footer {
+                margin-top: 2mm;
+                padding-top: 1.5mm;
+                border-top: 1px dashed #000;
+                display: flex;
+                justify-content: space-between;
+                font-family: monospace;
+                font-size: 8px;
+                font-weight: 700;
               }
             </style>
           </head>
           <body>
-            <div class="label-card">
-              <div class="header">PCM DICORPO • ATIVO FABRIL</div>
-              <div class="qr-box">
-                ${svgHtml}
+            <div class="industrial-label">
+              <div class="label-header">
+                <span class="brand">PCM DICORPO</span>
+                <span class="badge">ETIQUETA DE ATIVO</span>
               </div>
-              <div class="code-text">${displayVal}</div>
-              ${assetName ? `<div class="asset-info">${assetName}</div>` : ''}
-              ${effectiveCode && effectiveCode !== displayVal ? `<div class="asset-info">TAG: ${effectiveCode}</div>` : ''}
-              <div class="footer">Escaneie para abrir Ordem de Serviço</div>
+              <div class="label-body">
+                <div class="qr-box">
+                  ${svgHtml}
+                </div>
+                <div class="info-box">
+                  <div class="tag-title">TAG / ATIVO</div>
+                  <div class="tag-val">${effectiveCode}</div>
+                  <div class="tag-title">DESCRIÇÃO</div>
+                  <div class="name-val">${assetName || 'Ativo Fabril'}</div>
+                </div>
+              </div>
+              <div class="label-footer">
+                <span>${displayVal}</span>
+                <span>PLANTA 01</span>
+              </div>
             </div>
             <script>
               window.onload = function() {
