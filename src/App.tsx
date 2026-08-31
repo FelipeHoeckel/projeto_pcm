@@ -18,6 +18,7 @@ import Administracao from '@/pages/Administracao' // 7. Administração
 
 // Secondary / Alias Pages & Fallbacks
 import Equipamentos from '@/pages/Equipamentos'
+import CadastrosMestre from '@/pages/CadastrosMestre'
 import NotFound from '@/pages/NotFound'
 
 const App = () => (
@@ -75,6 +76,10 @@ const App = () => (
             {/* 10. Equipamentos & Ativos */}
             <Route path="/equipamentos" element={<Equipamentos />} />
             <Route path="/ativos" element={<Navigate to="/equipamentos" replace />} />
+
+            {/* 11. Cadastros Mestre */}
+            <Route path="/cadastros" element={<CadastrosMestre />} />
+            <Route path="/cadastros-mestre" element={<Navigate to="/cadastros" replace />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

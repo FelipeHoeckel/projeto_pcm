@@ -234,9 +234,17 @@ export default function Administracao() {
         {/* Tab 3: Usuários */}
         {activeTab === 'usuarios' && (
           <div className="space-y-3 pt-1">
-            <h3 className="font-condensed text-sm font-bold uppercase tracking-wider text-foreground">
-              Perfis de Acesso à Plataforma
-            </h3>
+            <div className="flex items-center justify-between">
+              <h3 className="font-condensed text-sm font-bold uppercase tracking-wider text-foreground">
+                Perfis de Acesso à Plataforma & Solicitantes
+              </h3>
+              <a
+                href="/cadastros"
+                className="text-xs text-[#E63946] font-semibold hover:underline font-condensed uppercase tracking-wider"
+              >
+                Gerenciar Solicitantes & Setores →
+              </a>
+            </div>
             <div className="space-y-2">
               <div className="p-3 rounded-lg border border-border bg-background/50 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-3">

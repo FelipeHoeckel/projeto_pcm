@@ -96,6 +96,14 @@ export const NAV_ITEMS: NavItemDef[] = [
     aliases: ['/indicadores'],
   },
   {
+    path: '/cadastros',
+    label: 'Cadastros Mestre',
+    shortLabel: 'Cadastros',
+    description: 'Setores, locais, solicitantes, tipos de serviço e modelos',
+    icon: Factory,
+    aliases: ['/cadastros-mestre'],
+  },
+  {
     path: '/administracao',
     label: 'Administração',
     shortLabel: 'Admin',
@@ -153,7 +161,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         {!collapsed && (
           <div className="px-3 pb-2 pt-1 flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-[0.1em] text-[#8A92A0]">
             <span>MÓDULOS PCM</span>
-            <span className="text-[10px] font-mono text-[#E63946]">7 MÓDULOS</span>
+            <span className="text-[10px] font-mono text-[#E63946]">8 MÓDULOS</span>
           </div>
         )}
 

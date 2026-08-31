@@ -20,6 +20,10 @@ import {
   OSOrigin,
   MOCK_CONTRACTORS,
   MOCK_EQUIPMENT_LIST,
+  MOCK_SECTORS_MASTER,
+  MOCK_LOCATIONS_MASTER,
+  MOCK_REQUESTERS_MASTER,
+  MOCK_SERVICE_TYPES_MASTER,
 } from '@/data/mockData'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
@@ -51,6 +55,7 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
   const [equipmentName, setEquipmentName] = useState('Prensa Hidráulica 300T')
   const [equipmentCode, setEquipmentCode] = useState(initialEquipmentCode || 'PRE-003')
   const [category, setCategory] = useState('Hidráulica')
+  const [requesterName, setRequesterName] = useState('Marcos Almeida (Operador Líder)')
   const [priority, setPriority] = useState<OSPriority>('Alta')
   const [description, setDescription] = useState('')
   const [symptom, setSymptom] = useState('')
@@ -185,8 +190,8 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
         : (isPreventiva || isPreditiva) && responsibleName
           ? responsibleName.split('(')[0].trim()
           : undefined,
-      requester: 'Operador Dicorpo (Você)',
-      requesterSector: 'Produção / Chão de Fábrica',
+      requester: requesterName || 'Operador Dicorpo',
+      requesterSector: sector || 'Produção / Chão de Fábrica',
       description: description,
       symptom:
         symptom ||
@@ -403,37 +408,51 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Setor, Local & Categoria */}
+          {/* Row 2: Setor, Local & Categoria (Puxados do Cadastro Mestre) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                Setor / Linha *
+                Setor Fabril *
               </label>
               <select
                 value={sector}
-                onChange={(e) => setSector(e.target.value)}
+                onChange={(e) => {
+                  setSector(e.target.value)
+                  const matchingLocs = MOCK_LOCATIONS_MASTER.filter(
+                    (l) => l.sectorName === e.target.value,
+                  )
+                  if (matchingLocs.length > 0) setLocation(matchingLocs[0].name)
+                }}
                 className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none"
               >
-                <option value="Estamparia A">Estamparia A</option>
-                <option value="Usinagem Pesada">Usinagem Pesada</option>
-                <option value="Linha de Montagem">Linha de Montagem</option>
-                <option value="Utilidades">Utilidades / Central</option>
-                <option value="Injeção Plástica">Injeção Plástica</option>
-                <option value="Almoxarifado">Almoxarifado Geral</option>
+                {MOCK_SECTORS_MASTER.map((sec) => (
+                  <option key={sec.id} value={sec.name}>
+                    {sec.name} ({sec.code})
+                  </option>
+                ))}
               </select>
             </div>
 
             <div>
               <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                Local / Bloco *
+                Localização / Posto *
               </label>
-              <input
-                type="text"
+              <select
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder="Ex: Galpão 02 - Linha 1"
-                className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none font-sans"
-              />
+                className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none"
+              >
+                {MOCK_LOCATIONS_MASTER.filter((l) => l.sectorName === sector).map((loc) => (
+                  <option key={loc.id} value={loc.name}>
+                    {loc.name}
+                  </option>
+                ))}
+                {MOCK_LOCATIONS_MASTER.filter((l) => l.sectorName !== sector).map((loc) => (
+                  <option key={loc.id} value={loc.name}>
+                    {loc.name} ({loc.sectorName})
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -451,6 +470,49 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
                 <option value="Pneumática">Pneumática</option>
                 <option value="Térmica / NR-13">Térmica / NR-13</option>
                 <option value="Predial">Predial</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Row Solicitante Mestre Cadastrado */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1.5 flex items-center justify-between">
+                <span>Solicitante do Chamado *</span>
+                <span className="text-[10px] text-muted-foreground font-mono">Base Mestre</span>
+              </label>
+              <select
+                value={requesterName}
+                onChange={(e) => setRequesterName(e.target.value)}
+                className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none font-sans"
+              >
+                {MOCK_REQUESTERS_MASTER.map((req) => (
+                  <option key={req.id} value={`${req.name} (${req.role})`}>
+                    {req.name} — {req.role} ({req.sectorName})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                Tipo de Serviço Homologado
+              </label>
+              <select
+                onChange={(e) => {
+                  const srv = MOCK_SERVICE_TYPES_MASTER.find((s) => s.id === e.target.value)
+                  if (srv) {
+                    setPriority(srv.defaultPriority)
+                    if (!description) setDescription(`Atendimento padronizado: ${srv.name}.`)
+                  }
+                }}
+                className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none font-sans"
+              >
+                {MOCK_SERVICE_TYPES_MASTER.map((srv) => (
+                  <option key={srv.id} value={srv.id}>
+                    {srv.name} [{srv.category}]
+                  </option>
+                ))}
               </select>
             </div>
           </div>

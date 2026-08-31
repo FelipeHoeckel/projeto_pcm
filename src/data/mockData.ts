@@ -177,6 +177,102 @@ export interface WorkOrder {
   history: OSHistoryEvent[]
 }
 
+// ==================== CADASTROS MESTRE DICORPO ====================
+
+export interface SectorMaster {
+  id: string
+  code: string
+  name: string
+  description?: string
+  manager?: string
+  locationCount?: number
+  assetCount?: number
+  color?: string
+  status: 'Ativo' | 'Inativo'
+}
+
+export interface LocationMaster {
+  id: string
+  code: string
+  name: string
+  sectorId: string
+  sectorName: string
+  building?: string
+  floor?: string
+  assetCount?: number
+  status: 'Ativo' | 'Inativo'
+}
+
+export interface RequesterMaster {
+  id: string
+  code: string
+  name: string
+  email?: string
+  phone?: string
+  sectorId: string
+  sectorName: string
+  role: string
+  shift: 'Turno A' | 'Turno B' | 'Turno C' | 'Administrativo' | 'Geral'
+  status: 'Ativo' | 'Inativo'
+}
+
+export interface ServiceTypeMaster {
+  id: string
+  code: string
+  name: string
+  category:
+    | 'Corretiva'
+    | 'Preventiva'
+    | 'Preditiva'
+    | 'Melhoria'
+    | 'Terceiros'
+    | 'Predial'
+    | 'Inspeção'
+  defaultPriority: OSPriority
+  estimatedHours?: number
+  requiresApproval?: boolean
+  description?: string
+  status: 'Ativo' | 'Inativo'
+}
+
+export interface ModelPart {
+  id: string
+  code: string
+  name: string
+  partNumber?: string
+  category: 'Mecânica' | 'Elétrica' | 'Pneumática' | 'Hidráulica' | 'Vedações' | 'Consumíveis'
+  standardQuantity: number
+  unit: string
+  stockItemId?: string
+  stockQuantityAvailable?: number
+  recommendedReplacementHours?: number
+  notes?: string
+}
+
+export interface MachineModelMaster {
+  id: string
+  code: string
+  name: string
+  manufacturer: string
+  category: string
+  year?: number
+  power?: string // ex: "45 kW / 60 CV"
+  voltage?: string // ex: "380V Trifásico 60Hz"
+  pressure?: string // ex: "210 bar / 3000 PSI"
+  capacity?: string // ex: "300 Toneladas"
+  weight?: string // ex: "14.500 kg"
+  dimensions?: string // ex: "3200 x 2400 x 4100 mm"
+  lubricantType?: string // ex: "Óleo Hidráulico ISO VG 68 (Cárter 400L)"
+  pneumaticPressure?: string // ex: "6.0 a 8.0 bar seco"
+  machineUnderstanding: string // Dados de entendimento da máquina, princípio de funcionamento e ciclo
+  maintenanceNotes: string // Observações e cuidados especiais de manutenção
+  safetyInstructions?: string // Normas aplicadas (NR-12, NR-10, NR-13), bloqueios LOTO
+  parts: ModelPart[] // Peças padronizadas do modelo
+  manualUrl?: string
+  blueprintUrl?: string
+  assetCount?: number
+}
+
 export interface AssetMaintenanceSchedule {
   id: string
   equipmentId: string
@@ -209,14 +305,44 @@ export interface Equipment {
   code: string
   name: string
   sector: string
+  sectorId?: string
+  location?: string
+  locationId?: string
   criticality: 'Alta' | 'Média' | 'Baixa'
   availability: number // Percentage 0-100
   status: 'Operacional' | 'Em Manutenção' | 'Atenção'
   lastMaintenance?: string
   nextScheduled?: string
   qrCode?: string
-  location?: string
   category?: string
+  serialNumber?: string
+  installationDate?: string
+  voltage?: string
+  power?: string
+
+  // Vínculo ao Modelo da Máquina
+  modelId?: string
+  modelName?: string
+  modelManufacturer?: string
+  model?: MachineModelMaster
+
+  // Peças específicas do ativo ou herdadas do modelo
+  parts?: ModelPart[]
+
+  // Dados técnicos e de entendimento específicos do ativo
+  technicalSpecs?: {
+    power?: string
+    voltage?: string
+    workingPressure?: string
+    lubricant?: string
+    capacity?: string
+    operatingHours?: number
+    dimensions?: string
+  }
+  machineUnderstanding?: string // Princípio de operação do ativo
+  maintenanceNotes?: string // Cuidados e procedimentos de manutenção
+  safetyGuidelines?: string // Requisitos de segurança LOTO / NR-12
+
   schedules?: AssetMaintenanceSchedule[] // Programações vinculadas diretamente ao ativo
 }
 
@@ -1396,14 +1522,663 @@ export const MOCK_CRITICAL_EQUIPMENT: Equipment[] = [
 // Orders alias for legacy /ordens-de-servico
 export const MOCK_ORDERS_MODULE = MOCK_RECENT_OS
 
-// Equipment List for /equipamentos with linked recurring maintenance schedules
+// ==================== MASTER DATA SEEDS ====================
+
+// 1. Setores Mestres
+export const MOCK_SECTORS_MASTER: SectorMaster[] = [
+  {
+    id: 'sec-1',
+    code: 'EST-A',
+    name: 'Estamparia A',
+    description: 'Linha pesada de prensas hidráulicas, conformação e corte de chapas',
+    manager: 'Marcos Almeida',
+    locationCount: 3,
+    assetCount: 4,
+    color: '#E63946',
+    status: 'Ativo',
+  },
+  {
+    id: 'sec-2',
+    code: 'USI-01',
+    name: 'Usinagem Pesada',
+    description: 'Células CNC, tornos automáticos, fresadoras e retíficas industriais',
+    manager: 'Lucas Silva',
+    locationCount: 4,
+    assetCount: 6,
+    color: '#4DA3FF',
+    status: 'Ativo',
+  },
+  {
+    id: 'sec-3',
+    code: 'MON-02',
+    name: 'Linha de Montagem',
+    description: 'Esteiras de transporte, postos de montagem final e embalagem',
+    manager: 'Roberto Santos',
+    locationCount: 2,
+    assetCount: 5,
+    color: '#3DD68C',
+    status: 'Ativo',
+  },
+  {
+    id: 'sec-4',
+    code: 'UTI-01',
+    name: 'Utilidades',
+    description: 'Central de ar comprimido, caldeiras a vapor, subestação e chillers',
+    manager: 'Robson Silva',
+    locationCount: 4,
+    assetCount: 7,
+    color: '#FFB020',
+    status: 'Ativo',
+  },
+  {
+    id: 'sec-5',
+    code: 'INJ-01',
+    name: 'Injeção Plástica',
+    description: 'Termoplásticos, moldes de injeção e periféricos de aquecimento',
+    manager: 'Juliana Costa',
+    locationCount: 2,
+    assetCount: 3,
+    color: '#9D4EDD',
+    status: 'Ativo',
+  },
+  {
+    id: 'sec-6',
+    code: 'ALM-01',
+    name: 'Almoxarifado Geral',
+    description: 'Estoque de matéria-prima, peças de reposição e pontes rolantes',
+    manager: 'Valdir Santos',
+    locationCount: 2,
+    assetCount: 2,
+    color: '#64748B',
+    status: 'Ativo',
+  },
+]
+
+// 2. Locais Mestres
+export const MOCK_LOCATIONS_MASTER: LocationMaster[] = [
+  {
+    id: 'loc-1',
+    code: 'GALP-02-L1',
+    name: 'Galpão 02 - Linha 1',
+    sectorId: 'sec-1',
+    sectorName: 'Estamparia A',
+    building: 'Galpão Principal 02',
+    floor: 'Térreo Industrial',
+    assetCount: 2,
+    status: 'Ativo',
+  },
+  {
+    id: 'loc-2',
+    code: 'GALP-02-L2',
+    name: 'Galpão 02 - Linha 2 (Corte)',
+    sectorId: 'sec-1',
+    sectorName: 'Estamparia A',
+    building: 'Galpão Principal 02',
+    floor: 'Térreo Industrial',
+    assetCount: 2,
+    status: 'Ativo',
+  },
+  {
+    id: 'loc-3',
+    code: 'BLOC-C-CEL3',
+    name: 'Bloco C - Célula 03',
+    sectorId: 'sec-2',
+    sectorName: 'Usinagem Pesada',
+    building: 'Prédio de Usinagem C',
+    floor: 'Piso Reforçado',
+    assetCount: 3,
+    status: 'Ativo',
+  },
+  {
+    id: 'loc-4',
+    code: 'CENT-AR-01',
+    name: 'Central de Ar Comprimido',
+    sectorId: 'sec-4',
+    sectorName: 'Utilidades',
+    building: 'Casa de Compressores',
+    floor: 'Térreo Externo',
+    assetCount: 2,
+    status: 'Ativo',
+  },
+  {
+    id: 'loc-5',
+    code: 'CASA-CALD-01',
+    name: 'Casa de Caldeiras',
+    sectorId: 'sec-4',
+    sectorName: 'Utilidades',
+    building: 'Prédio Térmico NR-13',
+    floor: 'Térreo',
+    assetCount: 2,
+    status: 'Ativo',
+  },
+  {
+    id: 'loc-6',
+    code: 'PATIO-ELET-01',
+    name: 'Pátio Elétrico Externo',
+    sectorId: 'sec-4',
+    sectorName: 'Utilidades',
+    building: 'Subestação 13.8kV',
+    floor: 'Pátio Cercado',
+    assetCount: 1,
+    status: 'Ativo',
+  },
+  {
+    id: 'loc-7',
+    code: 'CASA-MAQ-01',
+    name: 'Casa de Máquinas / HVAC',
+    sectorId: 'sec-4',
+    sectorName: 'Utilidades',
+    building: 'Prédio Central',
+    floor: 'Subsolo Técnico',
+    assetCount: 2,
+    status: 'Ativo',
+  },
+  {
+    id: 'loc-8',
+    code: 'LIN-02-MONT',
+    name: 'Linha 02 - Montagem Final',
+    sectorId: 'sec-3',
+    sectorName: 'Linha de Montagem',
+    building: 'Galpão 03',
+    floor: 'Térreo',
+    assetCount: 3,
+    status: 'Ativo',
+  },
+  {
+    id: 'loc-9',
+    code: 'GALP-01-L2',
+    name: 'Galpão 01 - Linha 2',
+    sectorId: 'sec-5',
+    sectorName: 'Injeção Plástica',
+    building: 'Galpão 01',
+    floor: 'Térreo',
+    assetCount: 3,
+    status: 'Ativo',
+  },
+  {
+    id: 'loc-10',
+    code: 'ARM-MAT-PRIMA',
+    name: 'Armazém de Matéria-Prima',
+    sectorId: 'sec-6',
+    sectorName: 'Almoxarifado Geral',
+    building: 'Galpão Logístico',
+    floor: 'Térreo',
+    assetCount: 2,
+    status: 'Ativo',
+  },
+]
+
+// 3. Solicitantes Mestres
+export const MOCK_REQUESTERS_MASTER: RequesterMaster[] = [
+  {
+    id: 'req-1',
+    code: 'REQ-001',
+    name: 'Marcos Almeida',
+    email: 'marcos.almeida@dicorpo.ind.br',
+    phone: '(54) 99111-2233',
+    sectorId: 'sec-1',
+    sectorName: 'Estamparia A',
+    role: 'Operador Líder / Produção',
+    shift: 'Turno A',
+    status: 'Ativo',
+  },
+  {
+    id: 'req-2',
+    code: 'REQ-002',
+    name: 'Lucas Silva',
+    email: 'lucas.silva@dicorpo.ind.br',
+    phone: '(54) 99222-3344',
+    sectorId: 'sec-2',
+    sectorName: 'Usinagem Pesada',
+    role: 'Operador Especialista CNC',
+    shift: 'Turno A',
+    status: 'Ativo',
+  },
+  {
+    id: 'req-3',
+    code: 'REQ-003',
+    name: 'Robson Silva',
+    email: 'robson.silva@dicorpo.ind.br',
+    phone: '(54) 99333-4455',
+    sectorId: 'sec-4',
+    sectorName: 'Utilidades',
+    role: 'Supervisor de Manutenção & Utilidades',
+    shift: 'Turno A',
+    status: 'Ativo',
+  },
+  {
+    id: 'req-4',
+    code: 'REQ-004',
+    name: 'Juliana Costa',
+    email: 'juliana.costa@dicorpo.ind.br',
+    phone: '(54) 99444-5566',
+    sectorId: 'sec-5',
+    sectorName: 'Injeção Plástica',
+    role: 'Engenheira de Processos',
+    shift: 'Administrativo',
+    status: 'Ativo',
+  },
+  {
+    id: 'req-5',
+    code: 'REQ-005',
+    name: 'Valdir Santos',
+    email: 'valdir.santos@dicorpo.ind.br',
+    phone: '(54) 99555-6677',
+    sectorId: 'sec-6',
+    sectorName: 'Almoxarifado Geral',
+    role: 'Operador de Logística & Elevação',
+    shift: 'Turno B',
+    status: 'Ativo',
+  },
+  {
+    id: 'req-6',
+    code: 'REQ-006',
+    name: 'Lucas Pereira',
+    email: 'lucas.pereira@dicorpo.ind.br',
+    phone: '(54) 99666-7788',
+    sectorId: 'sec-4',
+    sectorName: 'Utilidades',
+    role: 'Eletrotécnico Especialista PCM',
+    shift: 'Turno A',
+    status: 'Ativo',
+  },
+  {
+    id: 'req-7',
+    code: 'REQ-007',
+    name: 'Carlos Mendes',
+    email: 'carlos.mendes@dicorpo.ind.br',
+    phone: '(54) 99777-8800',
+    sectorId: 'sec-1',
+    sectorName: 'Estamparia A',
+    role: 'Mecânico Sênior / Supervisor PCM',
+    shift: 'Turno A',
+    status: 'Ativo',
+  },
+  {
+    id: 'req-8',
+    code: 'REQ-008',
+    name: 'Roberto Santos',
+    email: 'roberto.santos@dicorpo.ind.br',
+    phone: '(54) 99888-9911',
+    sectorId: 'sec-2',
+    sectorName: 'Usinagem Pesada',
+    role: 'Técnico Mecatrônico & Preditiva',
+    shift: 'Turno B',
+    status: 'Ativo',
+  },
+]
+
+// 4. Tipos de Serviço Realizado
+export const MOCK_SERVICE_TYPES_MASTER: ServiceTypeMaster[] = [
+  {
+    id: 'srv-1',
+    code: 'CORR-EMERG',
+    name: 'Corretiva Emergencial (Parada de Linha)',
+    category: 'Corretiva',
+    defaultPriority: 'Crítica',
+    estimatedHours: 2.5,
+    requiresApproval: false,
+    description: 'Atendimento imediato para reestabelecer máquina parada com perda produtiva',
+    status: 'Ativo',
+  },
+  {
+    id: 'srv-2',
+    code: 'CORR-PROG',
+    name: 'Corretiva Programada / Agendada',
+    category: 'Corretiva',
+    defaultPriority: 'Média',
+    estimatedHours: 4.0,
+    requiresApproval: true,
+    description: 'Substituição de componentes desgastados sem parada imediata da produção',
+    status: 'Ativo',
+  },
+  {
+    id: 'srv-3',
+    code: 'PREV-SIST',
+    name: 'Manutenção Preventiva Sistemática',
+    category: 'Preventiva',
+    defaultPriority: 'Média',
+    estimatedHours: 3.0,
+    requiresApproval: false,
+    description:
+      'Checklist periódico de lubrificação, reaperto, trocas de filtro e ajustes conforme plano',
+    status: 'Ativo',
+  },
+  {
+    id: 'srv-4',
+    code: 'PRED-ANAL',
+    name: 'Inspeção Preditiva (Vibração / Termografia)',
+    category: 'Preditiva',
+    defaultPriority: 'Média',
+    estimatedHours: 1.5,
+    requiresApproval: false,
+    description:
+      'Coleta espectral FFT, medição infravermelha e análise de óleo isolante/hidráulico',
+    status: 'Ativo',
+  },
+  {
+    id: 'srv-5',
+    code: 'TERC-ESPEC',
+    name: 'Serviço Especializado de Terceiros',
+    category: 'Terceiros',
+    defaultPriority: 'Alta',
+    estimatedHours: 4.5,
+    requiresApproval: true,
+    description: 'Intervenção técnica de fabricante ou fornecedor homologado (NR-10, NR-13, ART)',
+    status: 'Ativo',
+  },
+  {
+    id: 'srv-6',
+    code: 'MELH-KAIZEN',
+    name: 'Melhoria / Adequação NR-12 / Kaizen',
+    category: 'Melhoria',
+    defaultPriority: 'Baixa',
+    estimatedHours: 8.0,
+    requiresApproval: true,
+    description: 'Projetos de adequação ergonômica, proteções fixas e otimização de setup',
+    status: 'Ativo',
+  },
+  {
+    id: 'srv-7',
+    code: 'INSP-SEG',
+    name: 'Inspeção de Segurança & Calibração',
+    category: 'Inspeção',
+    defaultPriority: 'Alta',
+    estimatedHours: 2.0,
+    requiresApproval: false,
+    description:
+      'Aferição de pressostatos, válvulas de alívio e dispositivos de intertravamento LOTO',
+    status: 'Ativo',
+  },
+]
+
+// 5. Modelos de Máquinas Mestres com Peças, Informações Técnicas e Entendimento
+export const MOCK_MACHINE_MODELS_MASTER: MachineModelMaster[] = [
+  {
+    id: 'mod-1',
+    code: 'MOD-SCHULER-300T',
+    name: 'Prensa Hidráulica Série H-300',
+    manufacturer: 'Schuler / Gutmann',
+    category: 'Prensas & Estamparia',
+    year: 2021,
+    power: '45 kW / 60 CV',
+    voltage: '380V Trifásico 60Hz',
+    pressure: '210 bar (Máxima 250 bar)',
+    capacity: '300 Toneladas Métricas',
+    weight: '16.800 kg',
+    dimensions: '3400 x 2600 x 4300 mm',
+    lubricantType: 'Óleo Hidráulico ISO VG 68 (Volume Cárter: 450 Litros)',
+    pneumaticPressure: '6.0 a 7.5 bar seco e filtrado',
+    machineUnderstanding:
+      'Máquina de conformação a frio por pistão duplo de alta pressão. Opera em ciclo contínuo ou simples com controle eletrônico via CLP Siemens S7-1500 e cortinas de luz ópticas integradas para proteção do operador. A descida rápida ocorre por gravidade e pré-enchimento do cilindro superior, com pressurização nos últimos 15mm de curso.',
+    maintenanceNotes:
+      '1. Verificar contaminação do óleo a cada 500h (ISO 4406 alvo: 16/14/11).\n2. Reapertar parafusos da mesa de fixação e cabeçote a cada 6 meses com torquímetro calibrado (torque: 420 Nm).\n3. Inspecionar vazamentos no manifold e gaxetas do cilindro mestre.\n4. Bloqueio LOTO mecânico obrigatório na descida do martelo para qualquer intervenção.',
+    safetyInstructions:
+      'Conforme NR-12 Anexo VIII: bi-manual com simultaneidade e cortinas de luz cat. 4. Válvula de segurança hidráulica monitorada com canal duplo.',
+    parts: [
+      {
+        id: 'prt-101',
+        code: 'VALV-DIR-24V',
+        name: 'Válvula Direcional Solenoide 4/3 Vias 24V DC',
+        partNumber: 'REXROTH-4WE6D6X/EG24N9K4',
+        category: 'Hidráulica',
+        standardQuantity: 2,
+        unit: 'un',
+        stockItemId: 'st-3',
+        stockQuantityAvailable: 2,
+        recommendedReplacementHours: 8000,
+        notes: 'Válvula mestre de comando do avanço e retorno do pistão principal',
+      },
+      {
+        id: 'prt-102',
+        code: 'VED-ORING-KIT',
+        name: 'Kit de Vedações e Anéis O-Ring NBR 90 Shore',
+        partNumber: 'KIT-SEAL-H300-NBR',
+        category: 'Vedações',
+        standardQuantity: 1,
+        unit: 'kit',
+        stockItemId: 'st-5',
+        stockQuantityAvailable: 12,
+        recommendedReplacementHours: 4000,
+        notes: 'Kit completo para vedação do manifold de válvulas e flanges',
+      },
+      {
+        id: 'prt-103',
+        code: 'LUB-ISO-68',
+        name: 'Óleo Hidráulico Mineral Antidesgaste ISO VG 68',
+        partNumber: 'SHELL-TELLUS-S2-MX68',
+        category: 'Consumíveis',
+        standardQuantity: 450,
+        unit: 'litros',
+        stockItemId: 'st-2',
+        stockQuantityAvailable: 4,
+        recommendedReplacementHours: 2000,
+        notes: 'Cárter principal com filtro de retorno de 10 micras',
+      },
+      {
+        id: 'prt-104',
+        code: 'MAN-DIG-400B',
+        name: 'Transmissor de Pressão 0-400 bar 4-20mA',
+        partNumber: 'WIKA-S10-400BAR',
+        category: 'Elétrica',
+        standardQuantity: 2,
+        unit: 'un',
+        recommendedReplacementHours: 12000,
+        notes: 'Monitora pressão do circuito principal e alívio de segurança',
+      },
+      {
+        id: 'prt-105',
+        code: 'GAX-POL-180',
+        name: 'Gaxeta Poliuretano 180x200x15 mm Martelo',
+        partNumber: 'PARKER-B3-180',
+        category: 'Vedações',
+        standardQuantity: 2,
+        unit: 'un',
+        recommendedReplacementHours: 6000,
+        notes: 'Vedação dinâmica principal do êmbolo 300T',
+      },
+    ],
+    assetCount: 1,
+  },
+  {
+    id: 'mod-2',
+    code: 'MOD-ATLAS-GA75',
+    name: 'Compressor Rotativo de Parafuso GA 75 VSD',
+    manufacturer: 'Atlas Copco',
+    category: 'Compressores & Ar Comprimido',
+    year: 2020,
+    power: '55 kW / 75 CV',
+    voltage: '380V Trifásico 60Hz',
+    pressure: '8.5 bar efetivo (123 PSI)',
+    capacity: '12.8 m³/min (FAD)',
+    weight: '1.450 kg',
+    dimensions: '2200 x 1100 x 1950 mm',
+    lubricantType: 'Óleo Sintético Roto-Inject Fluid (Volume: 28 Litros)',
+    pneumaticPressure: 'Auto-gerado',
+    machineUnderstanding:
+      'Compressor industrial de ar comprimido com tecnologia de parafuso rotativo assimétrico lubrificado e inversor de frequência (VSD). O ar aspirado é comprimido progressivamente nos lóbulos e resfriado por radiador aletado ar/óleo. O sistema eletrônico Elektronikon monitora pressão de rede, temperatura de descarga e horas de carga/alívio.',
+    maintenanceNotes:
+      '1. Alarme térmico ajustado em 95°C e corte por segurança em 105°C.\n2. Limpeza quinzenal por ar comprimido do trocador de calor e radiador externo.\n3. Troca do elemento separador ar/óleo a cada 4.000h ou dP > 0.8 bar.\n4. Drenagem automática do vaso condensador inspecionada semanalmente.',
+    safetyInstructions:
+      'Válvula de segurança calibrada em 10 bar conforme NR-13. Bloqueio elétrico LOTO no disjuntor principal antes de abrir painéis acústicos.',
+    parts: [
+      {
+        id: 'prt-201',
+        code: 'FILT-AR-GA75',
+        name: 'Elemento Filtrante de Admissão de Ar Heavy Duty',
+        partNumber: 'AC-1613-8720-00',
+        category: 'Consumíveis',
+        standardQuantity: 1,
+        unit: 'un',
+        recommendedReplacementHours: 2000,
+        notes: 'Filtragem inicial de partículas atmosféricas',
+      },
+      {
+        id: 'prt-202',
+        code: 'FILT-OLEO-GA75',
+        name: 'Filtro de Óleo Lubrificante Rosqueável',
+        partNumber: 'AC-1625-7525-00',
+        category: 'Consumíveis',
+        standardQuantity: 1,
+        unit: 'un',
+        recommendedReplacementHours: 2000,
+        notes: 'Retém partículas sólidas do circuito lubrificante',
+      },
+      {
+        id: 'prt-203',
+        code: 'ELEM-SEP-GA75',
+        name: 'Elemento Separador Ar/Óleo Spin-On',
+        partNumber: 'AC-1622-0871-00',
+        category: 'Consumíveis',
+        standardQuantity: 1,
+        unit: 'un',
+        recommendedReplacementHours: 4000,
+        notes: 'Garante residual de óleo < 3 ppm no ar comprimido',
+      },
+      {
+        id: 'prt-204',
+        code: 'DISJ-3P-63A',
+        name: 'Disjuntor Motor Tripolar 63A Curva D',
+        partNumber: 'SIEMENS-3RV2031-4JA10',
+        category: 'Elétrica',
+        standardQuantity: 1,
+        unit: 'un',
+        stockItemId: 'st-4',
+        stockQuantityAvailable: 8,
+        recommendedReplacementHours: 20000,
+        notes: 'Proteção contra sobrecarga do motor WEG IE4 75CV',
+      },
+    ],
+    assetCount: 1,
+  },
+  {
+    id: 'mod-3',
+    code: 'MOD-ROMI-GL280',
+    name: 'Torno CNC de Produção GL 280M',
+    manufacturer: 'Indústrias Romi S.A.',
+    category: 'Usinagem & CNC',
+    year: 2022,
+    power: '18.5 kW / 25 CV',
+    voltage: '220/380V Trifásico 60Hz',
+    pressure: 'Hidráulica de placa 40 bar / Pneumática 6 bar',
+    capacity: 'Diâmetro torneável 280 mm x Comprimento 540 mm',
+    weight: '4.800 kg',
+    dimensions: '2650 x 1850 x 1900 mm',
+    lubricantType: 'Óleo Barramento ISO VG 68 e Fluido Solúvel Sintético 7%',
+    pneumaticPressure: '5.5 a 6.5 bar constante',
+    machineUnderstanding:
+      'Torno CNC de alta rigidez com barramento inclinado a 30°, torre porta-ferramentas de 12 posições com acionamento para ferramentas rotativas (eixo C) e comando Fanuc 0i-TF Plus. Possui guias lineares de rolos nos eixos X e Z, fuso de esferas recirculantes retificado e cabeçote com rolamentos de superprecisão angulares.',
+    maintenanceNotes:
+      '1. Coleta preditiva de vibração no fuso a cada 30 dias (limite alerta: 2.8 mm/s RMS).\n2. Nível da central de lubrificação automática de barramento inspecionado diariamente.\n3. Checar estanqueidade dos protetores telescópicos em inox contra cavacos.\n4. Calibrar alinhamento da placa hidráulica e contra-ponto trimestralmente.',
+    safetyInstructions:
+      'Porta automática blindada com vidro de policarbonato 12mm e trava de segurança por chave codificada RFID conforme NR-12.',
+    parts: [
+      {
+        id: 'prt-301',
+        code: 'ROL-7008-C',
+        name: 'Rolamento de Contato Angular Superprecisão 7008-C',
+        partNumber: 'NSK-7008-CTYNSULP4',
+        category: 'Mecânica',
+        standardQuantity: 2,
+        unit: 'un',
+        stockItemId: 'st-1',
+        stockQuantityAvailable: 3,
+        recommendedReplacementHours: 10000,
+        notes: 'Par casado do fuso eixo Z com pré-carga leve',
+      },
+      {
+        id: 'prt-302',
+        code: 'RASP-GUIA-X',
+        name: 'Kit Raspadores de Cavaco Guias Lineares Eixo X/Z',
+        partNumber: 'ROMI-RASP-GL280-SET',
+        category: 'Vedações',
+        standardQuantity: 1,
+        unit: 'kit',
+        recommendedReplacementHours: 3000,
+        notes: 'Impede penetração de cavacos finos nos patins de rolos',
+      },
+      {
+        id: 'prt-303',
+        code: 'BOMB-LUB-AUTO',
+        name: 'Bomba Automática de Lubrificação Barramento 24V',
+        partNumber: 'LUBE-MDR-02-24V',
+        category: 'Elétrica',
+        standardQuantity: 1,
+        unit: 'un',
+        recommendedReplacementHours: 15000,
+        notes: 'Dosagem volumétrica programada a cada 15 min de usinagem',
+      },
+    ],
+    assetCount: 1,
+  },
+  {
+    id: 'mod-4',
+    code: 'MOD-EST-CORR-20M',
+    name: 'Esteira Transportadora Industrial Modular 20m',
+    manufacturer: 'Dicorpo Equipamentos & Automação',
+    category: 'Movimentação & Logística',
+    year: 2019,
+    power: '4.0 kW / 5.5 CV',
+    voltage: '380V Trifásico',
+    capacity: 'Carga contínua até 500 kg/m linear',
+    weight: '2.100 kg',
+    dimensions: '20000 x 800 x 950 mm',
+    lubricantType: 'Graxa Complexo de Lítio EP2 nos Mancais Oscilantes',
+    machineUnderstanding:
+      'Transportador contínuo de lona emborrachada reforçada com 3 lonas sintéticas, acionado por moto-redutor de engrenagens helicoidais Sew-Eurodrive e inversor Weg CFW500. Estrutura em perfil de aço carbono estrutural com roletes de carga e retorno montados em mancais de ferro fundido.',
+    maintenanceNotes:
+      '1. Lubrificação quinzenal com bico graxeiro nos mancais UCFL 206.\n2. Checagem visual de alinhamento e centragem da correia nos tambores motriz e tensor.\n3. Teste dos cabos de emergência puxáveis instalados em toda a extensão da linha.',
+    safetyInstructions:
+      'Cabo de emergência contínuo com chave parada total e proteção física de partes móveis e tambores conforme NR-12.',
+    parts: [
+      {
+        id: 'prt-401',
+        code: 'GRX-EP2-LUB',
+        name: 'Graxa Complexo de Lítio EP2 Alta Aderência',
+        partNumber: 'LUBRAX-LITH-EP2',
+        category: 'Consumíveis',
+        standardQuantity: 2,
+        unit: 'kg',
+        recommendedReplacementHours: 500,
+        notes: 'Engraxamento de 16 mancais oscilantes',
+      },
+      {
+        id: 'prt-402',
+        code: 'MANC-UCFL-206',
+        name: 'Mancal Flange Oval com Rolamento UCFL 206 30mm',
+        partNumber: 'FAG-UCFL206-J7',
+        category: 'Mecânica',
+        standardQuantity: 4,
+        unit: 'un',
+        recommendedReplacementHours: 8000,
+        notes: 'Apoio dos tambores de tração e retorno',
+      },
+      {
+        id: 'prt-403',
+        code: 'CHAV-PULL-CORD',
+        name: 'Chave de Emergência por Cabo com Reset Manual',
+        partNumber: 'SCHMERSAL-ZQ900-22',
+        category: 'Elétrica',
+        standardQuantity: 2,
+        unit: 'un',
+        recommendedReplacementHours: 20000,
+        notes: 'Dispositivo de segurança ao longo dos 20 metros',
+      },
+    ],
+    assetCount: 1,
+  },
+]
+
+// Equipment List for /equipamentos with linked recurring maintenance schedules and rich machine model connection
 export const MOCK_EQUIPMENT_LIST: Equipment[] = [
   {
     id: 'eq-101',
     code: 'PRE-003',
     name: 'Prensa Hidráulica 300T',
     sector: 'Estamparia A',
+    sectorId: 'sec-1',
     location: 'Galpão 02 - Linha 1',
+    locationId: 'loc-1',
     category: 'Hidráulica Pesada',
     criticality: 'Alta',
     availability: 62,
@@ -1411,6 +2186,30 @@ export const MOCK_EQUIPMENT_LIST: Equipment[] = [
     lastMaintenance: '01/09/2024',
     nextScheduled: '04/09/2024 (Hoje)',
     qrCode: 'PCM-QR-PRE003',
+    serialNumber: 'SCH-300T-2021-089',
+    installationDate: '15/03/2021',
+    voltage: '380V Trifásico 60Hz',
+    power: '45 kW / 60 CV',
+    modelId: 'mod-1',
+    modelName: 'Prensa Hidráulica Série H-300',
+    modelManufacturer: 'Schuler / Gutmann',
+    model: MOCK_MACHINE_MODELS_MASTER[0],
+    parts: MOCK_MACHINE_MODELS_MASTER[0].parts,
+    technicalSpecs: {
+      power: '45 kW / 60 CV',
+      voltage: '380V Trifásico 60Hz',
+      workingPressure: '210 bar nominal (250 bar máx)',
+      lubricant: 'Óleo Hidráulico Mineral ISO VG 68 (450 Litros)',
+      capacity: '300 Toneladas',
+      operatingHours: 8420,
+      dimensions: '3400 x 2600 x 4300 mm',
+    },
+    machineUnderstanding:
+      'Prensa principal da Linha 1 de estampagem de chapas grossas. O ciclo opera com pressurização rápida em circuito fechado regenerativo, atuando em conjunto com alimentador automático de bobinas.',
+    maintenanceNotes:
+      'Atenção especial ao aperto da válvula proporcional e verificação diária de temperatura do trocador ar/óleo. Substituir gaxetas em paradas programadas de fim de ano.',
+    safetyGuidelines:
+      'Conforme NR-12: Obrigatório bloqueio físico LOTO com pino de retenção mecânica do martelo antes de adentrar a área interna das ferramentas.',
     schedules: [
       {
         id: 'sch-pre-01',
@@ -1453,8 +2252,10 @@ export const MOCK_EQUIPMENT_LIST: Equipment[] = [
     id: 'eq-102',
     code: 'CMP-004',
     name: 'Compressor Parafuso 75CV',
-    sector: 'Central de Ar / Utilidades',
+    sector: 'Utilidades',
+    sectorId: 'sec-4',
     location: 'Central de Ar Comprimido',
+    locationId: 'loc-4',
     category: 'Mecânica / Térmica',
     criticality: 'Alta',
     availability: 78,
@@ -1462,6 +2263,30 @@ export const MOCK_EQUIPMENT_LIST: Equipment[] = [
     lastMaintenance: '28/08/2024',
     nextScheduled: '08/09/2024',
     qrCode: 'PCM-QR-CMP004',
+    serialNumber: 'AC-GA75-2020-4412',
+    installationDate: '10/06/2020',
+    voltage: '380V Trifásico 60Hz',
+    power: '55 kW / 75 CV',
+    modelId: 'mod-2',
+    modelName: 'Compressor Rotativo de Parafuso GA 75 VSD',
+    modelManufacturer: 'Atlas Copco',
+    model: MOCK_MACHINE_MODELS_MASTER[1],
+    parts: MOCK_MACHINE_MODELS_MASTER[1].parts,
+    technicalSpecs: {
+      power: '55 kW / 75 CV',
+      voltage: '380V Trifásico',
+      workingPressure: '8.5 bar efetivo',
+      lubricant: 'Óleo Sintético Roto-Inject (28L)',
+      capacity: '12.8 m³/min (FAD)',
+      operatingHours: 14200,
+      dimensions: '2200 x 1100 x 1950 mm',
+    },
+    machineUnderstanding:
+      'Gera ar comprimido filtrado e desumidificado para toda a planta fabril da Dicorpo. Modula a rotação via inversor conforme demanda de consumo dos galpões.',
+    maintenanceNotes:
+      'Limpeza de aletas do radiador a cada 15 dias. Se a temperatura de descarga ultrapassar 92°C, inspecionar válvula termostática de expansão.',
+    safetyGuidelines:
+      'Vaso de pressão categoria IV enquadrado na NR-13. Válvula de segurança calibrada com certificado rastreado RBC.',
     schedules: [
       {
         id: 'sch-cmp-01',
@@ -1503,8 +2328,10 @@ export const MOCK_EQUIPMENT_LIST: Equipment[] = [
     id: 'eq-103',
     code: 'EST-007',
     name: 'Esteira Transportadora Principal',
-    sector: 'Linha de Montagem 02',
+    sector: 'Linha de Montagem',
+    sectorId: 'sec-3',
     location: 'Linha 02 - Montagem Final',
+    locationId: 'loc-8',
     category: 'Mecânica / Movimentação',
     criticality: 'Média',
     availability: 94,
@@ -1512,6 +2339,30 @@ export const MOCK_EQUIPMENT_LIST: Equipment[] = [
     lastMaintenance: '04/09/2024',
     nextScheduled: '18/09/2024',
     qrCode: 'PCM-QR-EST007',
+    serialNumber: 'EST-MOD-2019-012',
+    installationDate: '22/01/2019',
+    voltage: '380V Trifásico',
+    power: '4.0 kW / 5.5 CV',
+    modelId: 'mod-4',
+    modelName: 'Esteira Transportadora Industrial Modular 20m',
+    modelManufacturer: 'Dicorpo Equipamentos & Automação',
+    model: MOCK_MACHINE_MODELS_MASTER[3],
+    parts: MOCK_MACHINE_MODELS_MASTER[3].parts,
+    technicalSpecs: {
+      power: '4.0 kW / 5.5 CV',
+      voltage: '380V Trifásico',
+      workingPressure: 'N/A',
+      lubricant: 'Graxa Complexo de Lítio EP2',
+      capacity: '500 kg/m',
+      operatingHours: 18900,
+      dimensions: '20000 x 800 x 950 mm',
+    },
+    machineUnderstanding:
+      'Transporta conjuntos semi-acabados através dos postos de montagem com velocidade ajustada de 0.2 a 0.8 m/s.',
+    maintenanceNotes:
+      'Revisão quinzenal de tensionamento mecânico e engraxamento dos mancais oscilantes com bicos tipo graxeira.',
+    safetyGuidelines:
+      'Cabos de segurança vermelhos em ambos os lados interligados a relés de segurança de parada instantânea.',
     schedules: [
       {
         id: 'sch-est-01',
@@ -1538,7 +2389,9 @@ export const MOCK_EQUIPMENT_LIST: Equipment[] = [
     code: 'TNC-002',
     name: 'Torno CNC Usinagem 02',
     sector: 'Usinagem Pesada',
+    sectorId: 'sec-2',
     location: 'Bloco C - Célula 03',
+    locationId: 'loc-3',
     category: 'Usinagem / CNC',
     criticality: 'Alta',
     availability: 71,
@@ -1546,6 +2399,30 @@ export const MOCK_EQUIPMENT_LIST: Equipment[] = [
     lastMaintenance: '25/08/2024',
     nextScheduled: '04/09/2024 (Hoje)',
     qrCode: 'PCM-QR-TNC002',
+    serialNumber: 'ROMI-GL280-2022-774',
+    installationDate: '18/04/2022',
+    voltage: '380V Trifásico 60Hz',
+    power: '18.5 kW / 25 CV',
+    modelId: 'mod-3',
+    modelName: 'Torno CNC de Produção GL 280M',
+    modelManufacturer: 'Indústrias Romi S.A.',
+    model: MOCK_MACHINE_MODELS_MASTER[2],
+    parts: MOCK_MACHINE_MODELS_MASTER[2].parts,
+    technicalSpecs: {
+      power: '18.5 kW / 25 CV',
+      voltage: '380V Trifásico',
+      workingPressure: '40 bar hidráulico',
+      lubricant: 'Óleo Barramento ISO 68 / Graxa de fuso Klüber',
+      capacity: 'Diâmetro 280mm x 540mm',
+      operatingHours: 6100,
+      dimensions: '2650 x 1850 x 1900 mm',
+    },
+    machineUnderstanding:
+      'Executa desbaste e acabamento dimensional em eixos de alta precisão (tolerância IT6). Trabalha com rotações até 5000 RPM.',
+    maintenanceNotes:
+      'Monitorar espectro de vibração FFT no mancal dianteiro do fuso para evitar desvios micrométricos e quebra de ferramentas.',
+    safetyGuidelines:
+      'Intertravamento de segurança de porta e frenagem dinâmica eletrônica imediata em caso de abertura.',
     schedules: [
       {
         id: 'sch-tnc-01',
