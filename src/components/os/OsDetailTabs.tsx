@@ -279,16 +279,32 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
               </div>
               <div>
                 <span className="text-[10px] font-condensed uppercase tracking-wider text-muted-foreground block">
-                  TIPO DE ATENDIMENTO
+                  TIPO DE ATENDIMENTO & ORIGEM
                 </span>
-                <span className="text-xs font-semibold text-foreground flex items-center gap-1">
-                  {order.type}
+                <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                  <span className="text-xs font-semibold text-foreground">{order.type}</span>
                   {isThirdParty && (
                     <span className="text-[10px] font-condensed font-bold uppercase px-1.5 py-0.2 rounded bg-[#FFB020]/20 text-[#FFB020]">
                       Terceiros
                     </span>
                   )}
-                </span>
+                  {order.origin && (
+                    <span
+                      className={cn(
+                        'text-[10px] font-condensed font-bold uppercase px-1.5 py-0.2 rounded',
+                        order.origin === 'ativo_recorrente'
+                          ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                          : order.origin === 'preventiva_programada'
+                            ? 'bg-[#3DD68C]/20 text-[#3DD68C]'
+                            : order.origin === 'preditiva_programada'
+                              ? 'bg-[#4DA3FF]/20 text-[#4DA3FF]'
+                              : 'bg-muted text-muted-foreground',
+                      )}
+                    >
+                      Origem: {order.origin.replace('_', ' ')}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 

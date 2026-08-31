@@ -45,6 +45,9 @@ export default function ChamadosOS() {
   const [formInitialType, setFormInitialType] = useState<OSType | undefined>(undefined)
 
   const rawTypeParam = searchParams.get('type')
+  const rawOriginParam = searchParams.get('origin')
+  const rawEquipmentParam = searchParams.get('equipment') || searchParams.get('search')
+
   const resolveInitialType = () => {
     if (rawTypeParam === 'terceiros' || rawTypeParam === 'terceiro') return 'Serviço de Terceiros'
     if (rawTypeParam === 'preventiva' || rawTypeParam === 'Preventiva') return 'Preventiva'
@@ -53,13 +56,13 @@ export default function ChamadosOS() {
   }
 
   // Filter states
-  const [searchTerm, setSearchTerm] = useState('')
+  const [searchTerm, setSearchTerm] = useState(rawEquipmentParam || '')
   const [priorityFilter, setPriorityFilter] = useState<string>(
     searchParams.get('filter') === 'critical' ? 'Crítica' : 'all',
   )
   const [statusFilter, setStatusFilter] = useState<string>(searchParams.get('status') || 'all')
   const [typeFilter, setTypeFilter] = useState<string>(resolveInitialType())
-  const [originFilter, setOriginFilter] = useState<string>(searchParams.get('origin') || 'all')
+  const [originFilter, setOriginFilter] = useState<string>(rawOriginParam || 'all')
   const [sectorFilter, setSectorFilter] = useState<string>('all')
   const [onlyOverdue, setOnlyOverdue] = useState<boolean>(false)
   const [onlyCritical, setOnlyCritical] = useState<boolean>(
@@ -67,6 +70,12 @@ export default function ChamadosOS() {
   )
   const [onlyThirdParty, setOnlyThirdParty] = useState<boolean>(
     searchParams.get('terceiros') === 'true' || searchParams.get('type') === 'terceiros',
+  )
+  const [onlyProgrammed, setOnlyProgrammed] = useState<boolean>(
+    rawTypeParam === 'preventiva' ||
+      rawTypeParam === 'preditiva' ||
+      rawOriginParam === 'programada' ||
+      rawOriginParam === 'ativo',
   )
   // Sorting
   const [sortBy, setSortBy] = useState<'code' | 'priority' | 'status' | 'openedAt'>('openedAt')
@@ -125,7 +134,12 @@ export default function ChamadosOS() {
       // Origin (Rastreabilidade)
       if (originFilter !== 'all') {
         if (originFilter === 'manual' && order.origin && order.origin !== 'manual') return false
-        if (originFilter === 'programada' && !order.programmedDetails && order.origin === 'manual')
+        if (
+          originFilter === 'programada' &&
+          !order.programmedDetails &&
+          order.origin !== 'preventiva_programada' &&
+          order.origin !== 'preditiva_programada'
+        )
           return false
         if (
           originFilter === 'ativo' &&
@@ -133,6 +147,18 @@ export default function ChamadosOS() {
           !order.programmedDetails?.generatedAutomatically
         )
           return false
+      }
+
+      // Only Programmed (Preventivas / Preditivas)
+      if (onlyProgrammed) {
+        const isProg =
+          order.type === 'Preventiva' ||
+          order.type === 'Preditiva' ||
+          Boolean(order.programmedDetails) ||
+          order.origin === 'preventiva_programada' ||
+          order.origin === 'preditiva_programada' ||
+          order.origin === 'ativo_recorrente'
+        if (!isProg) return false
       }
 
       // Sector
@@ -191,6 +217,15 @@ export default function ChamadosOS() {
   const totalCount = orders.length
   const criticalTotal = orders.filter((o) => o.priority === 'Crítica' || o.isCritical).length
   const overdueTotal = orders.filter((o) => o.isOverdue).length
+  const programmedTotal = orders.filter(
+    (o) =>
+      o.type === 'Preventiva' ||
+      o.type === 'Preditiva' ||
+      Boolean(o.programmedDetails) ||
+      o.origin === 'preventiva_programada' ||
+      o.origin === 'preditiva_programada' ||
+      o.origin === 'ativo_recorrente',
+  ).length
   const thirdPartyTotal = orders.filter(
     (o) => o.type === 'Serviço de Terceiros' || Boolean(o.thirdPartyDetails),
   ).length
@@ -215,6 +250,7 @@ export default function ChamadosOS() {
     setOnlyOverdue(false)
     setOnlyCritical(false)
     setOnlyThirdParty(false)
+    setOnlyProgrammed(false)
     setSearchParams({})
   }
 
@@ -319,6 +355,21 @@ export default function ChamadosOS() {
             >
               <AlertTriangle size={12} />
               {overdueTotal} Atrasada{overdueTotal > 1 ? 's' : ''}
+            </button>
+          )}
+          {programmedTotal > 0 && (
+            <button
+              type="button"
+              onClick={() => setOnlyProgrammed(!onlyProgrammed)}
+              className={cn(
+                'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-condensed font-bold uppercase transition-all',
+                onlyProgrammed
+                  ? 'bg-[#3DD68C] text-black shadow-sm'
+                  : 'bg-[#3DD68C]/15 text-[#3DD68C] border border-[#3DD68C]/30 hover:bg-[#3DD68C]/25',
+              )}
+            >
+              <ShieldCheck size={12} />
+              {programmedTotal} Preventiva{programmedTotal > 1 ? 's' : ''} / Preditivas
             </button>
           )}
           {thirdPartyTotal > 0 && (

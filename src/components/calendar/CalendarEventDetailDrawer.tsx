@@ -323,18 +323,22 @@ export const CalendarEventDetailDrawer: React.FC<CalendarEventDetailDrawerProps>
                 type="button"
                 onClick={() => {
                   onClose()
-                  navigate('/preventivas')
+                  if (event.workOrderId) {
+                    navigate(`/chamados-os/${event.workOrderId}`)
+                  } else {
+                    navigate('/chamados-os?type=preventiva')
+                  }
                 }}
                 className="w-full p-2.5 rounded-lg bg-card border border-border hover:border-[#3DD68C]/50 hover:bg-[#3DD68C]/5 transition-all flex items-center justify-between text-xs group"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <ShieldCheck size={14} className="text-[#3DD68C] flex-shrink-0" />
                   <span className="font-semibold text-foreground group-hover:text-[#3DD68C]">
-                    Ver Plano Preventivo
+                    Ver Rotina Preventiva na OS
                   </span>
                 </div>
                 <div className="flex items-center gap-1 text-[#3DD68C] font-mono font-bold text-xs">
-                  <span>Planos</span>
+                  <span>Acessar OS</span>
                   <ArrowRight size={12} />
                 </div>
               </button>

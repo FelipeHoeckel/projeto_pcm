@@ -5,7 +5,7 @@ import {
   Wrench,
   Calendar,
   Package,
-  ShieldCheck,
+  Factory,
   QrCode,
   FileBarChart,
   Settings2,
@@ -31,7 +31,7 @@ export interface NavItemDef {
   aliases?: string[]
 }
 
-// 8 Core System Sections (Terceirizados unificado dentro de Chamados / OS)
+// 7 Core System Sections (Preventivas e Terceirizados integrados ao ecossistema de OS / Ativos)
 export const NAV_ITEMS: NavItemDef[] = [
   {
     path: '/',
@@ -45,10 +45,19 @@ export const NAV_ITEMS: NavItemDef[] = [
     path: '/chamados-os',
     label: 'Chamados / OS',
     shortLabel: 'OS',
-    description: 'Abertura e execução de ordens (próprias e terceirizadas)',
+    description: 'Abertura e execução de ordens (próprias, preventivas e terceiros)',
     icon: Wrench,
     badge: MOCK_NAV_COUNTS['/chamados-os'],
-    aliases: ['/ordens-de-servico', '/terceirizados'],
+    aliases: ['/ordens-de-servico', '/terceirizados', '/preventivas'],
+  },
+  {
+    path: '/equipamentos',
+    label: 'Equipamentos',
+    shortLabel: 'Ativos',
+    description: 'Cadastro de máquinas e rotinas preventivas / preditivas',
+    icon: Factory,
+    badge: MOCK_NAV_COUNTS['/equipamentos'],
+    aliases: ['/ativos'],
   },
   {
     path: '/calendario',
@@ -66,14 +75,7 @@ export const NAV_ITEMS: NavItemDef[] = [
     description: 'Peças de reposição e almoxarifado',
     icon: Package,
     badge: MOCK_NAV_COUNTS['/estoque'],
-  },
-  {
-    path: '/preventivas',
-    label: 'Preventivas',
-    shortLabel: 'Planos',
-    description: 'Planos sistemáticos e checklists',
-    icon: ShieldCheck,
-    badge: MOCK_NAV_COUNTS['/preventivas'],
+    aliases: ['/almoxarifado'],
   },
   {
     path: '/qr-code',
@@ -82,6 +84,7 @@ export const NAV_ITEMS: NavItemDef[] = [
     description: 'Scanner rápido e identificação em campo',
     icon: QrCode,
     badge: MOCK_NAV_COUNTS['/qr-code'],
+    aliases: ['/qrcode'],
   },
   {
     path: '/relatorios',
@@ -150,7 +153,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         {!collapsed && (
           <div className="px-3 pb-2 pt-1 flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-[0.1em] text-[#8A92A0]">
             <span>MÓDULOS PCM</span>
-            <span className="text-[10px] font-mono text-[#E63946]">8 MÓDULOS</span>
+            <span className="text-[10px] font-mono text-[#E63946]">7 MÓDULOS</span>
           </div>
         )}
 
@@ -451,7 +454,7 @@ export const MobileBottomNav: React.FC = () => {
             <div className="py-3 space-y-1">
               <div className="text-[10px] font-condensed font-bold uppercase tracking-wider text-[#8A92A0] px-2 mb-1 flex items-center justify-between">
                 <span>OUTROS MÓDULOS DA PLATAFORMA</span>
-                <span className="text-[#E63946]">4 MÓDULOS</span>
+                <span className="text-[#E63946]">3 MÓDULOS</span>
               </div>
 
               {moreItems.map((item) => {

@@ -12,10 +12,9 @@ import ChamadosOS from '@/pages/ChamadosOS' // 2. Chamados / OS (unifica Serviç
 import DetalheOS from '@/pages/DetalheOS' // 2.1 Detalhe de OS
 import Calendario from '@/pages/Calendario' // 3. Calendário
 import Estoque from '@/pages/Estoque' // 4. Estoque
-import Preventivas from '@/pages/Preventivas' // 5. Preventivas
-import QrCode from '@/pages/QrCode' // 6. QR Code
-import Relatorios from '@/pages/Relatorios' // 7. Relatórios
-import Administracao from '@/pages/Administracao' // 8. Administração
+import QrCode from '@/pages/QrCode' // 5. QR Code
+import Relatorios from '@/pages/Relatorios' // 6. Relatórios
+import Administracao from '@/pages/Administracao' // 7. Administração
 
 // Secondary / Alias Pages & Fallbacks
 import Equipamentos from '@/pages/Equipamentos'
@@ -55,8 +54,11 @@ const App = () => (
               element={<Navigate to="/chamados-os?type=terceiros" replace />}
             />
 
-            {/* 6. Preventivas */}
-            <Route path="/preventivas" element={<Preventivas />} />
+            {/* 6. Redirecionamento de Preventivas isoladas para visão filtrada de OS */}
+            <Route
+              path="/preventivas"
+              element={<Navigate to="/chamados-os?type=preventiva" replace />}
+            />
 
             {/* 7. QR Code */}
             <Route path="/qr-code" element={<QrCode />} />
@@ -70,8 +72,9 @@ const App = () => (
             <Route path="/administracao" element={<Administracao />} />
             <Route path="/configuracoes" element={<Navigate to="/administracao" replace />} />
 
-            {/* Auxiliary pages */}
+            {/* 10. Equipamentos & Ativos */}
             <Route path="/equipamentos" element={<Equipamentos />} />
+            <Route path="/ativos" element={<Navigate to="/equipamentos" replace />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

@@ -2244,11 +2244,11 @@ export const MOCK_NAV_COUNTS: Record<string, number | null> = {
   '/calendario': 4,
   '/planejamento': 4,
   '/estoque': 3,
-  '/preventivas': null,
   '/qr-code': null,
   '/relatorios': null,
   '/administracao': null,
   '/configuracoes': null,
   '/equipamentos': 4,
+  '/ativos': 4,
   '/indicadores': null,
 }
