@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   FileText,
   Activity,
@@ -21,6 +21,14 @@ import {
   ShieldCheck,
   FileCheck2,
   UserCheck,
+  ShoppingCart,
+  AlertCircle,
+  Cpu,
+  ArrowDownRight,
+  TrendingDown,
+  Info,
+  Check,
+  Sparkles,
 } from 'lucide-react'
 import {
   WorkOrder,
@@ -29,7 +37,9 @@ import {
   OSAttachment,
   OSHistoryEvent,
   ThirdPartyServiceDetails,
+  StockItem,
 } from '@/data/mockData'
+import { stockStore, StockMovement, PurchaseRequest, PurchasePriority } from '@/data/estoqueStore'
 import { OsTimer } from '@/components/os/OsTimer'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -48,11 +58,46 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
 
   const { toast } = useToast()
 
-  // Sub-forms local states
-  const [newMaterialCode, setNewMaterialCode] = useState('ROL-7008-C')
-  const [newMaterialName, setNewMaterialName] = useState('Rolamento de Contato Angular 7008-C')
-  const [newMaterialQty, setNewMaterialQty] = useState(1)
-  const [newMaterialUnit, setNewMaterialUnit] = useState('un')
+  // Sincronização com o store reativo de Estoque
+  const [stockItems, setStockItems] = useState<StockItem[]>(stockStore.getItems())
+  const [osMovements, setOsMovements] = useState<StockMovement[]>(
+    stockStore.getMovementsByOS(order.id || order.code),
+  )
+  const [osPurchaseRequests, setOsPurchaseRequests] = useState<PurchaseRequest[]>(
+    stockStore.getPurchaseRequestsByOS(order.id || order.code),
+  )
+
+  useEffect(() => {
+    const unsubscribe = stockStore.subscribe(() => {
+      setStockItems(stockStore.getItems())
+      setOsMovements(stockStore.getMovementsByOS(order.id || order.code))
+      setOsPurchaseRequests(stockStore.getPurchaseRequestsByOS(order.id || order.code))
+    })
+    return unsubscribe
+  }, [order.id, order.code])
+
+  // Sub-forms local states para Retirada de Estoque
+  const [selectedStockItemId, setSelectedStockItemId] = useState<string>(
+    stockItems[0]?.id || 'st-1',
+  )
+  const [withdrawQty, setWithdrawQty] = useState<number>(1)
+  const [withdrawNotes, setWithdrawNotes] = useState<string>('')
+  const [withdrawStatus, setWithdrawStatus] = useState<'Aplicado' | 'Separado' | 'Requisitado'>(
+    'Aplicado',
+  )
+
+  // Sub-forms local states para Solicitação de Compra
+  const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false)
+  const [purchaseItemName, setPurchaseItemName] = useState('')
+  const [purchaseItemCode, setPurchaseItemCode] = useState('')
+  const [purchaseQty, setPurchaseQty] = useState<number>(1)
+  const [purchaseUnit, setPurchaseUnit] = useState('un')
+  const [purchaseReason, setPurchaseReason] = useState(
+    `Demanda para reparo emergencial na OS ${order.code} (${order.equipment})`,
+  )
+  const [purchasePriority, setPurchasePriority] = useState<PurchasePriority>('Alta')
+  const [purchaseRequiredDate, setPurchaseRequiredDate] = useState('')
+  const [purchaseNotes, setPurchaseNotes] = useState('')
 
   const [andamentoNote, setAndamentoNote] = useState('')
   const [solutionText, setSolutionText] = useState(order.solution || '')
@@ -62,6 +107,9 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
     order.thirdPartyDetails?.technicalOpinion || '',
   )
   const isThirdParty = order.type === 'Serviço de Terceiros' || Boolean(order.thirdPartyDetails)
+
+  // Item atualmente selecionado no dropdown de retirada
+  const selectedItem = stockItems.find((i) => i.id === selectedStockItemId) || stockItems[0]
 
   // Handle adding time from timer or manual entry
   const handleSaveTimerEntry = (durationSec: number, notesText: string) => {
@@ -98,31 +146,83 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
     }
   }
 
-  // Handle adding material
-  const handleAddMaterial = (e: React.FormEvent) => {
+  // 1. Executar Retirada de Estoque vinculada diretamente à OS e ao Ativo
+  const handleWithdrawStockItem = (e: React.FormEvent) => {
     e.preventDefault()
-    const newMat: OSMaterial = {
-      id: `mat-${Date.now()}`,
-      code: newMaterialCode,
-      name: newMaterialName,
-      quantity: Number(newMaterialQty) || 1,
-      unit: newMaterialUnit,
-      cost: 150 * (Number(newMaterialQty) || 1),
-      status: 'Requisitado',
+    if (!selectedItem) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao retirar item',
+        description: 'Nenhum item selecionado.',
+      })
+      return
     }
 
+    const qty = Number(withdrawQty) || 1
+    if (qty <= 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Quantidade inválida',
+        description: 'Informe uma quantidade maior que zero.',
+      })
+      return
+    }
+
+    const currentTechnician = order.technician || 'Você (Técnico PCM)'
+
+    // Chama o StockStore para abater o saldo real e registrar a movimentação rastreável
+    const result = stockStore.withdrawItemForOS({
+      itemCodeOrId: selectedItem.id,
+      quantity: qty,
+      workOrder: order,
+      technicianUser: currentTechnician,
+      userRole: 'Técnico de Manutenção / Executante',
+      notes:
+        withdrawNotes ||
+        `Retirada e aplicação direta no ativo ${order.equipmentCode} (${order.equipment})`,
+    })
+
+    if (!result.success) {
+      toast({
+        variant: 'destructive',
+        title: 'Não foi possível retirar do estoque',
+        description: result.error || 'Saldo insuficiente ou erro na operação.',
+      })
+      return
+    }
+
+    const nowStr = `${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+
+    // Novo material para a lista da OS com dados ricos de saldo remanescente e ativo
+    const newMat: OSMaterial = {
+      id: `mat-${Date.now()}`,
+      code: selectedItem.code,
+      name: selectedItem.name,
+      quantity: qty,
+      unit: selectedItem.unit,
+      cost: qty * (selectedItem.category === 'Rolamentos' ? 890 : 180),
+      status: withdrawStatus,
+      stockItemId: selectedItem.id,
+      stockQuantityRemaining: result.remainingQty,
+      withdrawnAt: nowStr,
+      withdrawnBy: currentTechnician,
+      equipmentUsed: `${order.equipmentCode} - ${order.equipment}`,
+      notes: withdrawNotes || `Baixado do estoque para ${order.equipment}`,
+    }
+
+    // Histórico de auditoria técnica da OS
     const updatedHistory: OSHistoryEvent = {
       id: `hist-${Date.now()}`,
-      timestamp: `${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
-      author: 'Almoxarifado PCM',
-      authorRole: 'Logística',
-      action: 'Requisição de Peça',
-      details: `Requisitado item ${newMat.code} (${newMat.quantity} ${newMat.unit}) para a OS.`,
+      timestamp: nowStr,
+      author: currentTechnician,
+      authorRole: 'Técnico Manutenção',
+      action: 'Consumo de Material do Estoque',
+      details: `Retirado do estoque: ${qty} ${selectedItem.unit} de "${selectedItem.name}" (${selectedItem.code}) para uso no ativo ${order.equipmentCode}. Saldo remanescente no almoxarifado: ${result.remainingQty} ${selectedItem.unit}.`,
     }
 
     const updatedOrder: WorkOrder = {
       ...order,
-      materials: [...order.materials, newMat],
+      materials: [newMat, ...order.materials],
       history: [updatedHistory, ...order.history],
     }
 
@@ -130,10 +230,89 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
       onUpdateOrder(updatedOrder)
     }
 
+    setWithdrawNotes('')
+    setWithdrawQty(1)
+
+    // Alerta visual de saldo mínimo se aplicável
+    const isBelowMin = (result.remainingQty ?? 0) <= selectedItem.minQuantity
     toast({
-      title: 'Material requisitado!',
-      description: `${newMat.quantity}x ${newMat.name} lançado na OS.`,
+      title: 'Item retirado do estoque com sucesso!',
+      description: `${qty} ${selectedItem.unit} de ${selectedItem.code} aplicado na OS. Saldo remanescente: ${result.remainingQty} ${selectedItem.unit}.${isBelowMin ? ' ⚠️ Item atingiu saldo mínimo!' : ''}`,
     })
+  }
+
+  // 2. Criar Solicitação de Compra Direta a partir da OS
+  const handleCreatePurchaseRequest = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!purchaseItemName.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Nome do item obrigatório',
+        description: 'Informe a descrição do material a ser comprado.',
+      })
+      return
+    }
+
+    const requester = order.technician || 'Equipe PCM Dicorpo'
+    const newReq = stockStore.createPurchaseRequest({
+      itemCode: purchaseItemCode.trim() || undefined,
+      itemName: purchaseItemName.trim(),
+      quantity: Number(purchaseQty) || 1,
+      unit: purchaseUnit.trim() || 'un',
+      reason:
+        purchaseReason.trim() ||
+        `Solicitado a partir da OS ${order.code} para o ativo ${order.equipmentCode}`,
+      priority: purchasePriority,
+      requesterUser: requester,
+      requesterRole: 'Técnico / Responsável OS',
+      workOrder: order,
+      requiredByDate: purchaseRequiredDate || order.dueAt,
+      notes: purchaseNotes.trim(),
+    })
+
+    const nowStr = `${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+
+    // Registra no histórico da OS que uma solicitação de compra foi aberta
+    const updatedHistory: OSHistoryEvent = {
+      id: `hist-${Date.now()}`,
+      timestamp: nowStr,
+      author: requester,
+      authorRole: 'PCM / Técnico',
+      action: 'Solicitação de Compra Criada',
+      details: `Gerada a solicitação de compra ${newReq.code} para ${newReq.quantity} ${newReq.unit} de "${newReq.itemName}" (Prioridade: ${newReq.priority}). Vinculada à OS e ao ativo ${order.equipmentCode}.`,
+    }
+
+    const updatedOrder: WorkOrder = {
+      ...order,
+      history: [updatedHistory, ...order.history],
+    }
+
+    if (onUpdateOrder) {
+      onUpdateOrder(updatedOrder)
+    }
+
+    setIsPurchaseModalOpen(false)
+    setPurchaseItemName('')
+    setPurchaseItemCode('')
+    setPurchaseNotes('')
+
+    toast({
+      title: `Solicitação de Compra ${newReq.code} criada!`,
+      description: `Pedido de ${newReq.quantity}x ${newReq.itemName} encaminhado ao setor de suprimentos e almoxarifado.`,
+    })
+  }
+
+  // Preenche o formulário de compra a partir de um item de estoque com saldo baixo
+  const handleQuickPurchaseFromStockItem = (item: StockItem) => {
+    setPurchaseItemCode(item.code)
+    setPurchaseItemName(item.name)
+    setPurchaseUnit(item.unit)
+    setPurchaseQty(Math.max(item.minQuantity * 2 - item.quantity, 1))
+    setPurchaseReason(
+      `Reposição urgente decorrente da OS ${order.code} no ativo ${order.equipmentCode}. Saldo atual (${item.quantity}) abaixo do mínimo (${item.minQuantity}).`,
+    )
+    setPurchasePriority(item.status === 'critical' ? 'Crítica' : 'Alta')
+    setIsPurchaseModalOpen(true)
   }
 
   // Handle saving technical opinion from third-party contractor
@@ -207,6 +386,9 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
     })
   }
 
+  // Itens com saldo crítico/baixo no almoxarifado
+  const lowStockItems = stockItems.filter((i) => i.status === 'critical' || i.status === 'low')
+
   // Tab definitions
   const TABS = [
     { id: 'abertura', label: '1. Dados da Abertura', icon: FileText },
@@ -216,7 +398,11 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
       label: `3. Tempo Apontado (${Math.round(order.totalTimeMinutes / 60)}h${order.totalTimeMinutes % 60}m)`,
       icon: Clock,
     },
-    { id: 'materiais', label: `4. Materiais (${order.materials.length})`, icon: Package },
+    {
+      id: 'materiais',
+      label: `4. Estoque & Materiais (${order.materials.length})`,
+      icon: Package,
+    },
     { id: 'anexos', label: `5. Anexos (${order.attachments.length})`, icon: Paperclip },
     { id: 'historico', label: `6. Histórico (${order.history.length})`, icon: History },
   ] as const
@@ -438,7 +624,7 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
                     <span className="text-foreground">{order.sector}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Localização Físca:</span>
+                    <span className="text-muted-foreground">Localização Física:</span>
                     <span className="text-foreground">{order.location}</span>
                   </div>
                 </div>
@@ -715,145 +901,662 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
           </div>
         )}
 
-        {/* TAB 4: MATERIAIS */}
+        {/* TAB 4: ESTOQUE, MATERIAIS & SOLICITAÇÃO DE COMPRA */}
         {activeTab === 'materiais' && (
           <div className="space-y-6 animate-in fade-in">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Left Column: Material Requisition Form */}
-              <div className="lg:col-span-5 space-y-3">
-                <div>
-                  <h3 className="font-condensed text-base font-bold uppercase tracking-wider text-foreground">
-                    Requisitar Peça ao Almoxarifado
-                  </h3>
-                  <p className="text-xs text-muted-foreground font-sans">
-                    Vincular insumo ou componente substituído
-                  </p>
+            {/* Alerta de Saldo Mínimo em Destaque Visual */}
+            {lowStockItems.length > 0 && (
+              <div className="p-3.5 sm:p-4 rounded-xl bg-[#FFB020]/10 border border-[#FFB020]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                <div className="flex items-start sm:items-center gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/40 flex items-center justify-center shrink-0">
+                    <AlertTriangle size={18} />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-condensed font-bold uppercase text-xs text-[#FFB020] tracking-wider">
+                        Atenção: {lowStockItems.length}{' '}
+                        {lowStockItems.length === 1 ? 'item está' : 'itens estão'} abaixo do saldo
+                        mínimo
+                      </span>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-background/80 text-foreground border border-border">
+                        Ponto de Reposição Atingido
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground font-sans mt-0.5">
+                      Peças críticas para este e outros equipamentos requerem emissão de Solicitação
+                      de Compra para não parar a manutenção.
+                    </p>
+                  </div>
                 </div>
 
-                <form
-                  onSubmit={handleAddMaterial}
-                  className="p-4 rounded-lg border border-border bg-muted/20 space-y-3 text-xs"
+                <button
+                  type="button"
+                  onClick={() => {
+                    const firstCritical = lowStockItems[0]
+                    if (firstCritical) handleQuickPurchaseFromStockItem(firstCritical)
+                    else setIsPurchaseModalOpen(true)
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FFB020] hover:bg-[#FFA000] text-black text-xs font-condensed font-bold uppercase tracking-wider transition-all shrink-0 shadow-sm"
                 >
-                  <div>
-                    <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
-                      Componente / Peça
-                    </label>
-                    <select
-                      value={newMaterialCode}
-                      onChange={(e) => {
-                        setNewMaterialCode(e.target.value)
-                        if (e.target.value.includes('ROL'))
-                          setNewMaterialName('Rolamento de Contato Angular 7008-C')
-                        else if (e.target.value.includes('LUB'))
-                          setNewMaterialName('Óleo Hidráulico ISO VG 68')
-                        else if (e.target.value.includes('VALV'))
-                          setNewMaterialName('Válvula Direcional Solenoide 24V')
-                        else if (e.target.value.includes('DISJ'))
-                          setNewMaterialName('Disjuntor Motor Tripolar 63A')
-                        else setNewMaterialName('Kit O-Rings NBR Diversos Tamanhos')
-                      }}
-                      className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs"
-                    >
-                      <option value="ROL-7008-C">ROL-7008-C (Rolamento Angular)</option>
-                      <option value="LUB-ISO-68">LUB-ISO-68 (Óleo Hidráulico ISO 68)</option>
-                      <option value="VALV-DIR-24V">VALV-DIR-24V (Válvula Direcional 24V)</option>
-                      <option value="DISJ-3P-63A">DISJ-3P-63A (Disjuntor 63A)</option>
-                      <option value="VED-ORING-KIT">VED-ORING-KIT (Kit O-Rings)</option>
-                    </select>
+                  <ShoppingCart size={14} />
+                  Solicitar Compra Imediata
+                </button>
+              </div>
+            )}
+
+            {/* Banner de Rastreabilidade do Ativo da OS */}
+            <div className="p-3.5 rounded-lg bg-card border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-[#E63946]/10 text-[#E63946] border border-[#E63946]/30 flex items-center justify-center shrink-0 font-bold">
+                  <Cpu size={16} />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-condensed font-bold uppercase text-[11px] text-foreground">
+                      Ativo Destino do Consumo:
+                    </span>
+                    <span className="font-mono font-bold text-[#E63946]">
+                      {order.equipmentCode} ({order.equipment})
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Setor: {order.sector} • Localização: {order.location} • Técnico Responsável:{' '}
+                    {order.technician || 'PCM'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsPurchaseModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary hover:bg-muted text-secondary-foreground border border-border text-xs font-condensed font-bold uppercase tracking-wider transition-colors"
+                >
+                  <ShoppingCart size={13} className="text-[#E63946]" />
+                  Nova Solicitação de Compra
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Left Column: Formulário de Retirada de Estoque para a OS */}
+              <div className="lg:col-span-5 space-y-4">
+                <div className="border border-border rounded-xl p-4 bg-muted/20 space-y-4">
+                  <div className="flex items-center justify-between border-b border-border/70 pb-3">
+                    <div>
+                      <h3 className="font-condensed text-sm font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
+                        <ArrowDownRight size={16} className="text-[#E63946]" />
+                        Retirar Item do Estoque para esta OS
+                      </h3>
+                      <p className="text-[11px] text-muted-foreground font-sans mt-0.5">
+                        Abate saldo em tempo real com rastreabilidade por ativo
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <form onSubmit={handleWithdrawStockItem} className="space-y-3.5 text-xs">
+                    {/* Seleção do Item de Estoque */}
                     <div>
                       <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
-                        Quantidade
+                        Selecione a Peça / Sobressalente
                       </label>
-                      <input
-                        type="number"
-                        min="1"
-                        value={newMaterialQty}
-                        onChange={(e) => setNewMaterialQty(Number(e.target.value))}
-                        className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs"
-                      />
+                      <select
+                        value={selectedStockItemId}
+                        onChange={(e) => setSelectedStockItemId(e.target.value)}
+                        className="w-full h-9 px-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none"
+                      >
+                        {stockItems.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.code} — {item.name} (Saldo: {item.quantity} {item.unit})
+                            {item.quantity <= item.minQuantity ? ' ⚠️ BAIXO' : ''}
+                          </option>
+                        ))}
+                      </select>
                     </div>
+
+                    {/* Card de Informações do Item Selecionado e Saldo Restante */}
+                    {selectedItem && (
+                      <div
+                        className={cn(
+                          'p-3 rounded-lg border text-xs space-y-2 transition-colors',
+                          selectedItem.status === 'critical'
+                            ? 'bg-[#E63946]/10 border-[#E63946]/40'
+                            : selectedItem.status === 'low'
+                              ? 'bg-[#FFB020]/10 border-[#FFB020]/40'
+                              : 'bg-background/80 border-border',
+                        )}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono font-bold text-foreground">
+                            {selectedItem.code}
+                          </span>
+                          <span
+                            className={cn(
+                              'text-[10px] font-condensed font-bold uppercase px-2 py-0.5 rounded',
+                              selectedItem.status === 'critical'
+                                ? 'bg-[#E63946]/20 text-[#E63946]'
+                                : selectedItem.status === 'low'
+                                  ? 'bg-[#FFB020]/20 text-[#FFB020]'
+                                  : 'bg-[#3DD68C]/20 text-[#3DD68C]',
+                            )}
+                          >
+                            {selectedItem.status === 'critical'
+                              ? 'Estoque Crítico'
+                              : selectedItem.status === 'low'
+                                ? 'Abaixo do Mínimo'
+                                : 'Saldo Normal'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-border/50">
+                          <div>
+                            <span className="text-muted-foreground block text-[10px] font-condensed uppercase">
+                              Saldo Atual:
+                            </span>
+                            <strong className="font-mono text-foreground text-sm">
+                              {selectedItem.quantity} {selectedItem.unit}
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground block text-[10px] font-condensed uppercase">
+                              Saldo Mínimo:
+                            </span>
+                            <span className="font-mono text-muted-foreground">
+                              {selectedItem.minQuantity} {selectedItem.unit}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="text-[10px] text-muted-foreground flex items-center justify-between pt-1">
+                          <span>
+                            Local: <strong>{selectedItem.location}</strong>
+                          </span>
+                          <span>
+                            Categoria: <strong>{selectedItem.category}</strong>
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Quantidade e Status da Aplicação */}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                          Qtd a Retirar
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          max={selectedItem?.quantity || 999}
+                          value={withdrawQty}
+                          onChange={(e) => setWithdrawQty(Number(e.target.value))}
+                          className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                          Status do Material
+                        </label>
+                        <select
+                          value={withdrawStatus}
+                          onChange={(e) =>
+                            setWithdrawStatus(
+                              e.target.value as 'Aplicado' | 'Separado' | 'Requisitado',
+                            )
+                          }
+                          className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs"
+                        >
+                          <option value="Aplicado">Aplicado na Máquina</option>
+                          <option value="Separado">Separado no Box</option>
+                          <option value="Requisitado">Requisitado / Em trânsito</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Simulação de Saldo Remanescente */}
+                    {selectedItem && (
+                      <div className="p-2 rounded bg-background/60 border border-border/70 flex items-center justify-between text-[11px]">
+                        <span className="text-muted-foreground flex items-center gap-1">
+                          <TrendingDown size={13} className="text-[#E63946]" />
+                          Saldo após esta retirada:
+                        </span>
+                        <strong
+                          className={cn(
+                            'font-mono font-bold',
+                            selectedItem.quantity - withdrawQty <= selectedItem.minQuantity
+                              ? 'text-[#E63946]'
+                              : 'text-foreground',
+                          )}
+                        >
+                          {Math.max(selectedItem.quantity - withdrawQty, 0)} {selectedItem.unit}
+                        </strong>
+                      </div>
+                    )}
+
+                    {/* Observações da aplicação técnica */}
                     <div>
                       <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
-                        Unidade
+                        Motivo / Posição de Montagem no Ativo
                       </label>
                       <input
                         type="text"
-                        value={newMaterialUnit}
-                        onChange={(e) => setNewMaterialUnit(e.target.value)}
-                        className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs"
+                        value={withdrawNotes}
+                        onChange={(e) => setWithdrawNotes(e.target.value)}
+                        placeholder="Ex: Substituição no cabeçote superior / fuso Z..."
+                        className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none"
                       />
                     </div>
-                  </div>
 
-                  <button
-                    type="submit"
-                    className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-md bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider transition-all min-h-[36px]"
-                  >
-                    <Plus size={14} />
-                    Adicionar Material à OS
-                  </button>
-                </form>
+                    <button
+                      type="submit"
+                      disabled={!selectedItem || selectedItem.quantity <= 0}
+                      className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-md bg-[#E63946] hover:bg-[#F15460] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-condensed font-bold uppercase tracking-wider transition-all min-h-[36px] shadow-sm"
+                    >
+                      <Check size={14} />
+                      Confirmar Retirada & Abater Saldo
+                    </button>
+                  </form>
+                </div>
               </div>
 
-              {/* Right Column: Materials list */}
-              <div className="lg:col-span-7 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-condensed text-base font-bold uppercase tracking-wider text-foreground">
-                    Materiais & Peças Requisitadas
-                  </h3>
-                  <span className="text-xs text-muted-foreground font-sans">
-                    {order.materials.length} itens registrados
-                  </span>
+              {/* Right Column: Tabela de Materiais Consumidos & Histórico de Movimentações */}
+              <div className="lg:col-span-7 space-y-4">
+                {/* Materiais Lançados na OS */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-condensed text-sm font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
+                      <Package size={15} className="text-[#E63946]" />
+                      Materiais Consumidos e Vinculados à OS
+                    </h3>
+                    <span className="text-xs text-muted-foreground font-sans">
+                      {order.materials.length} {order.materials.length === 1 ? 'item' : 'itens'}
+                    </span>
+                  </div>
+
+                  {order.materials.length > 0 ? (
+                    <div className="border border-border rounded-lg overflow-hidden bg-background">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-muted/50 border-b border-border font-condensed uppercase text-[10px] text-muted-foreground">
+                          <tr>
+                            <th className="p-3">Código</th>
+                            <th className="p-3">Descrição da Peça</th>
+                            <th className="p-3">Qtd Consumida</th>
+                            <th className="p-3">Saldo Almoxarifado</th>
+                            <th className="p-3">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/60">
+                          {order.materials.map((m) => {
+                            const linkedStock = stockItems.find(
+                              (s) => s.code.toLowerCase() === m.code.toLowerCase(),
+                            )
+                            const currentQty = linkedStock
+                              ? linkedStock.quantity
+                              : m.stockQuantityRemaining
+
+                            return (
+                              <tr key={m.id} className="hover:bg-muted/30 transition-colors">
+                                <td className="p-3 font-mono font-bold text-foreground">
+                                  <span className="px-1.5 py-0.5 rounded bg-muted text-foreground">
+                                    {m.code}
+                                  </span>
+                                </td>
+                                <td className="p-3">
+                                  <span className="text-foreground font-medium block">
+                                    {m.name}
+                                  </span>
+                                  {m.notes && (
+                                    <span className="text-[10px] text-muted-foreground block truncate max-w-xs">
+                                      {m.notes}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="p-3 font-mono font-bold text-foreground">
+                                  {m.quantity} {m.unit}
+                                </td>
+                                <td className="p-3 font-mono">
+                                  {currentQty !== undefined ? (
+                                    <span
+                                      className={cn(
+                                        'px-1.5 py-0.5 rounded text-[11px] font-bold',
+                                        linkedStock &&
+                                          linkedStock.quantity <= linkedStock.minQuantity
+                                          ? 'bg-[#FFB020]/20 text-[#FFB020]'
+                                          : 'text-muted-foreground',
+                                      )}
+                                    >
+                                      {currentQty} {m.unit}
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted-foreground">—</span>
+                                  )}
+                                </td>
+                                <td className="p-3">
+                                  <span
+                                    className={cn(
+                                      'inline-block px-2 py-0.5 rounded text-[10px] font-condensed font-bold uppercase',
+                                      m.status === 'Aplicado'
+                                        ? 'bg-[#3DD68C]/15 text-[#3DD68C] border border-[#3DD68C]/30'
+                                        : m.status === 'Separado'
+                                          ? 'bg-[#FFB020]/15 text-[#FFB020] border border-[#FFB020]/30'
+                                          : 'bg-[#4DA3FF]/15 text-[#4DA3FF] border border-[#4DA3FF]/30',
+                                    )}
+                                  >
+                                    {m.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="p-6 text-center border border-dashed border-border rounded-lg text-muted-foreground text-xs">
+                      Nenhum material retirado ou vinculado a esta ordem de serviço ainda.
+                    </div>
+                  )}
                 </div>
 
-                {order.materials.length > 0 ? (
-                  <div className="border border-border rounded-lg overflow-hidden">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-muted/50 border-b border-border font-condensed uppercase text-[10px] text-muted-foreground">
-                        <tr>
-                          <th className="p-3">Código</th>
-                          <th className="p-3">Descrição da Peça</th>
-                          <th className="p-3">Quantidade</th>
-                          <th className="p-3">Status Almoxarifado</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/60">
-                        {order.materials.map((m) => (
-                          <tr key={m.id} className="hover:bg-muted/30">
-                            <td className="p-3 font-mono font-bold text-foreground">{m.code}</td>
-                            <td className="p-3 text-foreground font-medium">{m.name}</td>
-                            <td className="p-3 font-mono">
-                              {m.quantity} {m.unit}
-                            </td>
-                            <td className="p-3">
-                              <span
-                                className={cn(
-                                  'inline-block px-2 py-0.5 rounded text-[10px] font-condensed font-bold uppercase',
-                                  m.status === 'Aplicado'
-                                    ? 'bg-[#3DD68C]/15 text-[#3DD68C]'
-                                    : m.status === 'Separado'
-                                      ? 'bg-[#FFB020]/15 text-[#FFB020]'
-                                      : 'bg-[#4DA3FF]/15 text-[#4DA3FF]',
-                                )}
-                              >
-                                {m.status}
-                              </span>
-                            </td>
+                {/* Solicitações de Compra Geradas a partir desta OS */}
+                <div className="space-y-2 pt-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-condensed text-sm font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
+                      <ShoppingCart size={15} className="text-[#FFB020]" />
+                      Solicitações de Compra Vinculadas ({osPurchaseRequests.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setIsPurchaseModalOpen(true)}
+                      className="text-[11px] font-condensed font-bold uppercase text-[#E63946] hover:underline inline-flex items-center gap-1"
+                    >
+                      <Plus size={12} />
+                      Nova Solicitação
+                    </button>
+                  </div>
+
+                  {osPurchaseRequests.length > 0 ? (
+                    <div className="border border-border rounded-lg overflow-hidden bg-background">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-muted/50 border-b border-border font-condensed uppercase text-[10px] text-muted-foreground">
+                          <tr>
+                            <th className="p-3">Código</th>
+                            <th className="p-3">Item Solicitado</th>
+                            <th className="p-3">Qtd</th>
+                            <th className="p-3">Prioridade</th>
+                            <th className="p-3">Status Suprimentos</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="p-8 text-center border border-dashed border-border rounded-lg text-muted-foreground text-xs">
-                    Nenhum material vinculado a esta ordem de serviço.
-                  </div>
-                )}
+                        </thead>
+                        <tbody className="divide-y divide-border/60">
+                          {osPurchaseRequests.map((sc) => (
+                            <tr key={sc.id} className="hover:bg-muted/30 transition-colors">
+                              <td className="p-3 font-mono font-bold text-foreground">{sc.code}</td>
+                              <td className="p-3">
+                                <strong className="text-foreground text-xs block">
+                                  {sc.itemName}
+                                </strong>
+                                <span className="text-[10px] text-muted-foreground block truncate max-w-xs">
+                                  {sc.reason}
+                                </span>
+                              </td>
+                              <td className="p-3 font-mono font-bold">
+                                {sc.quantity} {sc.unit}
+                              </td>
+                              <td className="p-3">
+                                <span
+                                  className={cn(
+                                    'inline-block px-1.5 py-0.5 rounded text-[10px] font-condensed font-bold uppercase',
+                                    sc.priority === 'Crítica'
+                                      ? 'bg-[#E63946]/15 text-[#E63946]'
+                                      : sc.priority === 'Alta'
+                                        ? 'bg-[#FFB020]/15 text-[#FFB020]'
+                                        : 'bg-muted text-foreground',
+                                  )}
+                                >
+                                  {sc.priority}
+                                </span>
+                              </td>
+                              <td className="p-3">
+                                <span className="inline-block px-2 py-0.5 rounded text-[10px] font-condensed font-bold uppercase bg-muted text-foreground border border-border">
+                                  {sc.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-lg bg-muted/20 border border-border text-center text-xs text-muted-foreground">
+                      Nenhuma solicitação de compra aberta para esta OS até o momento.
+                    </div>
+                  )}
+                </div>
+
+                {/* Movimentações / Rastreabilidade em Tempo Real */}
+                <div className="space-y-2 pt-2">
+                  <h3 className="font-condensed text-sm font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
+                    <History size={15} className="text-[#4DA3FF]" />
+                    Histórico de Movimentações de Estoque desta OS
+                  </h3>
+
+                  {osMovements.length > 0 ? (
+                    <div className="space-y-2">
+                      {osMovements.map((mov) => (
+                        <div
+                          key={mov.id}
+                          className="p-2.5 rounded-lg border border-border bg-background/70 text-xs flex items-center justify-between gap-3"
+                        >
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold text-foreground">
+                                {mov.itemCode}
+                              </span>
+                              <span className="text-muted-foreground">— {mov.itemName}</span>
+                              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-muted text-foreground">
+                                -{mov.quantity} {mov.unit}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                              Retirado por <strong>{mov.technicianUser}</strong> • Saldo
+                              remanescente no momento:{' '}
+                              <strong className="text-foreground">
+                                {mov.remainingQuantity} {mov.unit}
+                              </strong>
+                            </p>
+                          </div>
+                          <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+                            {mov.timestamp}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Nenhuma movimentação de saída registrada para esta OS ainda.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
+
+            {/* MODAL DE SOLICITAÇÃO DE COMPRA DIRETA DA OS */}
+            {isPurchaseModalOpen && (
+              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+                <div className="bg-card text-card-foreground border border-border rounded-xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                  <div className="flex items-center justify-between pb-3 border-b border-border">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-lg bg-[#E63946]/15 text-[#E63946] border border-[#E63946]/30 flex items-center justify-center font-bold">
+                        <ShoppingCart size={18} />
+                      </div>
+                      <div>
+                        <h3 className="font-condensed text-base font-bold uppercase tracking-wider text-foreground">
+                          Solicitação de Compra a partir da OS
+                        </h3>
+                        <p className="text-xs text-muted-foreground font-sans">
+                          Vincular pedido de material ao fluxo da OS {order.code}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsPurchaseModalOpen(false)}
+                      className="text-muted-foreground hover:text-foreground text-lg px-2"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleCreatePurchaseRequest} className="space-y-3.5 text-xs">
+                    <div className="p-3 rounded-lg bg-muted/40 border border-border/80 text-[11px] space-y-1">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">OS Vinculada:</span>
+                        <strong className="text-foreground font-mono">{order.code}</strong>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Ativo / Equipamento:</span>
+                        <strong className="text-foreground">
+                          {order.equipmentCode} — {order.equipment}
+                        </strong>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Solicitante Técnico:</span>
+                        <span className="text-foreground">{order.technician || 'PCM Dicorpo'}</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                        Descrição do Material / Peça *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={purchaseItemName}
+                        onChange={(e) => setPurchaseItemName(e.target.value)}
+                        placeholder="Ex: Rolamento de precisão 7008-C NSK / Válvula direcional 24V..."
+                        className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                          Código / Part Number
+                        </label>
+                        <input
+                          type="text"
+                          value={purchaseItemCode}
+                          onChange={(e) => setPurchaseItemCode(e.target.value)}
+                          placeholder="ROL-7008-C"
+                          className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                          Quantidade *
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          value={purchaseQty}
+                          onChange={(e) => setPurchaseQty(Number(e.target.value))}
+                          className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                          Unidade
+                        </label>
+                        <input
+                          type="text"
+                          value={purchaseUnit}
+                          onChange={(e) => setPurchaseUnit(e.target.value)}
+                          placeholder="un, kits, kg"
+                          className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                          Prioridade de Compra
+                        </label>
+                        <select
+                          value={purchasePriority}
+                          onChange={(e) => setPurchasePriority(e.target.value as PurchasePriority)}
+                          className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs"
+                        >
+                          <option value="Crítica">Crítica (Parada de Máquina)</option>
+                          <option value="Alta">Alta (Reposição Urgente)</option>
+                          <option value="Média">Média (Programada)</option>
+                          <option value="Baixa">Baixa (Estoque Estratégico)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                          Prazo Limite para Entrega
+                        </label>
+                        <input
+                          type="date"
+                          value={purchaseRequiredDate}
+                          onChange={(e) => setPurchaseRequiredDate(e.target.value)}
+                          className="w-full h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                        Justificativa Técnica / Motivo *
+                      </label>
+                      <textarea
+                        rows={2}
+                        required
+                        value={purchaseReason}
+                        onChange={(e) => setPurchaseReason(e.target.value)}
+                        placeholder="Descreva por que o item precisa ser adquirido para a OS..."
+                        className="w-full p-2.5 rounded-md bg-background border border-border text-foreground text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                        Especificações Técnicas / Observações Fornecedor
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={purchaseNotes}
+                        onChange={(e) => setPurchaseNotes(e.target.value)}
+                        placeholder="Fabricante sugerido, grau de precisão, tolerâncias..."
+                        className="w-full p-2.5 rounded-md bg-background border border-border text-foreground text-xs"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                      <button
+                        type="button"
+                        onClick={() => setIsPurchaseModalOpen(false)}
+                        className="px-3 py-2 rounded-lg bg-secondary hover:bg-muted text-secondary-foreground text-xs font-condensed font-bold uppercase tracking-wider"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider shadow-sm"
+                      >
+                        <ShoppingCart size={14} />
+                        Emitir Solicitação de Compra
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -923,7 +1626,8 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
                 Trilha de Auditoria & Histórico de Eventos
               </h3>
               <p className="text-xs text-muted-foreground font-sans">
-                Rastreabilidade completa de todas as alterações nesta ordem
+                Rastreabilidade completa de todas as alterações nesta ordem (inclui consumo de peças
+                e compras)
               </p>
             </div>
 

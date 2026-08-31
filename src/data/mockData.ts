@@ -108,6 +108,12 @@ export interface OSMaterial {
   unit: string
   cost: number
   status: 'Requisitado' | 'Separado' | 'Aplicado'
+  stockItemId?: string
+  stockQuantityRemaining?: number
+  withdrawnAt?: string
+  withdrawnBy?: string
+  equipmentUsed?: string
+  notes?: string
 }
 
 export interface OSTimeEntry {
