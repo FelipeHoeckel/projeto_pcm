@@ -40,6 +40,7 @@ import {
 import { StockItem, MOCK_WORK_ORDERS } from '@/data/mockData'
 import { ManualStockWithdrawalModal } from '@/components/cadastros/ManualStockWithdrawalModal'
 import { ImportExcelModal } from '@/components/common/ImportExcelModal'
+// Importação Excel de Sobressalentes
 import { STOCK_IMPORT_SCHEMA, StockImportRow } from '@/lib/excelImporter'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
