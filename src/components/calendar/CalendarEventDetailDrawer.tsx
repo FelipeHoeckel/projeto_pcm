@@ -287,7 +287,6 @@ export const CalendarEventDetailDrawer: React.FC<CalendarEventDetailDrawerProps>
                 </div>
               </div>
             )}
-            )}
 
             <div className="p-3.5 rounded-lg border border-border bg-background/40 space-y-1">
               <span className="text-[10px] font-condensed font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
