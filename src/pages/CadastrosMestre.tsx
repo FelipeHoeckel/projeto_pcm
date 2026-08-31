@@ -51,6 +51,8 @@ import {
 
 // Modals
 import { SectorModal } from '@/components/cadastros/SectorModal'
+import { SectorTreeView } from '@/components/cadastros/SectorTreeView'
+import { PermissionsScopePanel } from '@/components/cadastros/PermissionsScopePanel'
 import { LocationModal } from '@/components/cadastros/LocationModal'
 import { RequesterModal } from '@/components/cadastros/RequesterModal'
 import { RequesterStatusBadge } from '@/components/common/RequesterStatusBadge'
@@ -67,6 +69,7 @@ import { AgendaBlockModal } from '@/components/cadastros/AgendaBlockModal'
 
 type MasterTab =
   | 'setores'
+  | 'permissoes'
   | 'locais'
   | 'falhas'
   | 'manutencao'
@@ -111,6 +114,7 @@ export default function CadastrosMestre() {
   // Modals visibility state
   const [sectorModalOpen, setSectorModalOpen] = useState(false)
   const [sectorToEdit, setSectorToEdit] = useState<SectorMaster | null>(null)
+  const [sectorViewMode, setSectorViewMode] = useState<'arvore' | 'tabela'>('arvore')
 
   const [locationModalOpen, setLocationModalOpen] = useState(false)
   const [locationToEdit, setLocationToEdit] = useState<LocationMaster | null>(null)
@@ -476,10 +480,17 @@ export default function CadastrosMestre() {
   const TABS_CONFIG = [
     {
       id: 'setores' as MasterTab,
-      label: 'Setores',
+      label: 'Setores & Células',
       count: sectors.length,
       icon: Building2,
-      desc: 'Divisões fabris',
+      desc: 'Hierarquia & Equipes',
+    },
+    {
+      id: 'permissoes' as MasterTab,
+      label: 'Permissões & Escopos',
+      count: sectors.length,
+      icon: Shield,
+      desc: 'RBAC & Row-Level',
     },
     {
       id: 'locais' as MasterTab,
@@ -717,61 +728,170 @@ export default function CadastrosMestre() {
         </div>
 
         {/* =========================================================================
-            TAB 1: SETORES
+            TAB 1: SETORES & CÉLULAS (ÁRVORE HIERÁRQUICA COM RESPONSÁVEIS E SUBORDINADOS)
            ========================================================================= */}
         {activeTab === 'setores' && (
-          <div className="overflow-x-auto bg-card border border-border rounded-xl">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-muted/40 font-condensed uppercase text-muted-foreground text-[11px] border-b border-border">
-                <tr>
-                  <th className="p-3">Código</th>
-                  <th className="p-3">Setor Fabril</th>
-                  <th className="p-3">Gestor / Supervisor</th>
-                  <th className="p-3 text-center">Criticidade</th>
-                  <th className="p-3">Turnos Ativos</th>
-                  <th className="p-3 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredSectors.map((sec) => (
-                  <tr key={sec.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="p-3 font-mono font-bold text-[#E63946]">{sec.code}</td>
-                    <td className="p-3 font-semibold text-foreground">{sec.name}</td>
-                    <td className="p-3 text-muted-foreground">{sec.manager || '—'}</td>
-                    <td className="p-3 text-center">
-                      <span className="text-[10px] font-condensed font-bold uppercase px-2 py-0.5 rounded bg-muted text-foreground border border-border">
-                        {sec.status}
-                      </span>
-                    </td>
-                    <td className="p-3 text-muted-foreground">{sec.description || '—'}</td>
-                    <td className="p-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSectorToEdit(sec)
-                            setSectorModalOpen(true)
-                          }}
-                          className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded"
-                          title="Editar"
-                        >
-                          <Edit size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteSector(sec.id)}
-                          className="p-1.5 text-muted-foreground hover:text-[#E63946] hover:bg-muted rounded"
-                          title="Excluir"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-4">
+            {/* Alternador de visualização Árvore vs Tabela */}
+            <div className="flex items-center justify-between bg-card border border-border p-3 rounded-xl">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-condensed font-bold uppercase tracking-wider text-muted-foreground">
+                  Modo de Exibição:
+                </span>
+                <div className="inline-flex rounded-lg bg-muted p-0.5 border border-border">
+                  <button
+                    type="button"
+                    onClick={() => setSectorViewMode('arvore')}
+                    className={cn(
+                      'px-3 py-1 rounded-md text-xs font-condensed font-bold uppercase transition-all',
+                      sectorViewMode === 'arvore'
+                        ? 'bg-[#E63946] text-white shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    Árvore Hierárquica
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSectorViewMode('tabela')}
+                    className={cn(
+                      'px-3 py-1 rounded-md text-xs font-condensed font-bold uppercase transition-all',
+                      sectorViewMode === 'tabela'
+                        ? 'bg-[#E63946] text-white shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    Tabela Plana
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="font-mono">{sectors.length} setores e células</span>
+              </div>
+            </div>
+
+            {sectorViewMode === 'arvore' ? (
+              <SectorTreeView
+                sectors={sectors}
+                searchQuery={searchQuery}
+                onEditSector={(sec) => {
+                  setSectorToEdit(sec)
+                  setSectorModalOpen(true)
+                }}
+                onDeleteSector={handleDeleteSector}
+                onAddSubSector={(parent) => {
+                  setSectorToEdit({
+                    id: `sec-${Date.now()}`,
+                    code: `${parent.code}-CEL`,
+                    name: `Célula de ${parent.name}`,
+                    type: 'celula',
+                    parentId: parent.id,
+                    parentName: parent.name,
+                    status: 'Ativo',
+                    color: parent.color,
+                  })
+                  setSectorModalOpen(true)
+                }}
+                onOpenNewSector={() => {
+                  setSectorToEdit(null)
+                  setSectorModalOpen(true)
+                }}
+              />
+            ) : (
+              <div className="overflow-x-auto bg-card border border-border rounded-xl">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-muted/40 font-condensed uppercase text-muted-foreground text-[11px] border-b border-border">
+                    <tr>
+                      <th className="p-3">Código</th>
+                      <th className="p-3">Tipo</th>
+                      <th className="p-3">Setor / Célula</th>
+                      <th className="p-3">Setor Pai</th>
+                      <th className="p-3">Responsável Principal</th>
+                      <th className="p-3 text-center">Subordinados</th>
+                      <th className="p-3 text-center">Status</th>
+                      <th className="p-3 text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filteredSectors.map((sec) => (
+                      <tr key={sec.id} className="hover:bg-muted/30 transition-colors">
+                        <td className="p-3 font-mono font-bold text-[#E63946]">{sec.code}</td>
+                        <td className="p-3">
+                          <span
+                            className={cn(
+                              'text-[10px] font-mono px-2 py-0.5 rounded uppercase font-bold border',
+                              sec.type === 'celula'
+                                ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
+                                : 'bg-[#E63946]/15 text-[#E63946] border-[#E63946]/30',
+                            )}
+                          >
+                            {sec.type || (sec.parentId ? 'Célula' : 'Setor')}
+                          </span>
+                        </td>
+                        <td className="p-3 font-semibold text-foreground">{sec.name}</td>
+                        <td className="p-3 text-muted-foreground">
+                          {sec.parentName || (sec.parentId ? sec.parentId : '— (Nível Raiz)')}
+                        </td>
+                        <td className="p-3 text-foreground font-medium">
+                          {sec.leadUserName || sec.manager || '—'}
+                          {sec.leadUserRole && (
+                            <span className="text-[10px] text-muted-foreground block font-mono">
+                              {sec.leadUserRole}
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3 text-center font-mono">
+                          {sec.subordinateUsers && sec.subordinateUsers.length > 0 ? (
+                            <span className="px-2 py-0.5 rounded bg-[#3DD68C]/15 text-[#3DD68C] font-bold">
+                              {sec.subordinateUsers.length} vinculados
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">0</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-center">
+                          <span className="text-[10px] font-condensed font-bold uppercase px-2 py-0.5 rounded bg-[#3DD68C]/15 text-[#3DD68C] border border-[#3DD68C]/30">
+                            {sec.status}
+                          </span>
+                        </td>
+                        <td className="p-3 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSectorToEdit(sec)
+                                setSectorModalOpen(true)
+                              }}
+                              className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded"
+                              title="Editar"
+                            >
+                              <Edit size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSector(sec.id)}
+                              className="p-1.5 text-muted-foreground hover:text-[#E63946] hover:bg-muted rounded"
+                              title="Excluir"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
+        )}
+
+        {/* =========================================================================
+            TAB: GESTÃO DE PERMISSÕES & ESCOPO DE ACESSO (RBAC + ROW-LEVEL)
+           ========================================================================= */}
+        {activeTab === 'permissoes' && (
+          <PermissionsScopePanel adminUsers={masterDataStore.getAdminUsers()} sectors={sectors} />
         )}
 
         {/* =========================================================================
@@ -1619,6 +1739,7 @@ export default function CadastrosMestre() {
         onClose={() => setSectorModalOpen(false)}
         onSave={handleSaveSector}
         sectorToEdit={sectorToEdit}
+        allSectors={sectors}
       />
 
       <LocationModal

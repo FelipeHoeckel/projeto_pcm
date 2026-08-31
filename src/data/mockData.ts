@@ -255,16 +255,78 @@ export interface WorkOrder {
 
 // ==================== CADASTROS MESTRE DICORPO ====================
 
+export type SectorType = 'setor' | 'celula' | 'departamento' | 'linha'
+
+export interface ModulePermission {
+  moduleId:
+    | 'dashboard'
+    | 'os'
+    | 'equipamentos'
+    | 'planejamento'
+    | 'calendario'
+    | 'estoque'
+    | 'indicadores'
+    | 'relatorios'
+    | 'cadastros'
+    | 'administracao'
+    | 'qrcode'
+  moduleName: string
+  canView: boolean
+  canCreate: boolean
+  canEdit: boolean
+  canDelete: boolean
+  canApprove?: boolean
+  canExport?: boolean
+}
+
+export type RowLevelScope = 'todos' | 'proprio_setor' | 'setor_e_subordinados' | 'apenas_proprios'
+
+export interface RowLevelSecurityRule {
+  entity: 'work_orders' | 'equipments' | 'revisoes' | 'estoque' | 'relatorios'
+  scope: RowLevelScope
+  allowedSectorIds?: string[]
+  allowedShift?: string
+}
+
+export interface SectorPermissions {
+  defaultModulePermissions: ModulePermission[]
+  rowLevelRules: RowLevelSecurityRule[]
+  allowCrossSectorView: boolean
+  restrictedToAssignedLocations?: boolean
+}
+
 export interface SectorMaster {
   id: string
   code: string
   name: string
   description?: string
-  manager?: string
+  type?: SectorType // 'setor' | 'celula' | 'departamento' | 'linha'
+  parentId?: string // Setor pai na árvore hierárquica (ex: Costura é pai da Célula de Costura 01)
+  parentName?: string
+  // Responsável principal
+  manager?: string // Nome textual ou fallback
+  leadUserId?: string // ID do usuário administrativo principal
+  leadUserName?: string
+  leadUserRole?: string
+  leadUserEmail?: string
+  // Subordinados vinculados a este setor / responsável
+  subordinateUserIds?: string[] // IDs de usuários administrativos subordinados
+  subordinateRequesterIds?: string[] // IDs de solicitantes subordinados
+  subordinateUsers?: {
+    id: string
+    name: string
+    role: string
+    email?: string
+    isDirectSubordinate?: boolean
+  }[]
+  // Permissões herdadas / associadas ao setor
+  permissions?: SectorPermissions
+  // Contagens
   locationCount?: number
   assetCount?: number
   color?: string
   status: 'Ativo' | 'Inativo'
+  shifts?: string[] // Turnos de atuação (Turno A, B, C, Administrativo)
 }
 
 export interface LocationMaster {
@@ -281,18 +343,37 @@ export interface LocationMaster {
 
 export type RequesterStatus = 'pendente' | 'convidado' | 'ativo' | 'inativo' | 'Ativo' | 'Inativo'
 
+export interface UserDirectPermissionOverride {
+  moduleId: string
+  canView?: boolean
+  canCreate?: boolean
+  canEdit?: boolean
+  canDelete?: boolean
+  canApprove?: boolean
+  canExport?: boolean
+}
+
 export interface AdminUser {
   id: string
   name: string
   email: string
   initials: string
-  role: 'Administrador' | 'PCM' | 'Supervisor' | 'Operador' | 'Solicitante'
+  role: 'Administrador' | 'PCM' | 'Supervisor' | 'Operador' | 'Solicitante' | 'Líder de Célula'
   accessLevel: 'Master' | 'Operação' | 'Gestão' | 'Consulta'
   department: string
   shift: 'Turno A' | 'Turno B' | 'Turno C' | 'Administrativo' | 'Geral'
   status: 'Ativo' | 'Inativo'
   linkedRequesterId?: string
   avatarColor?: string
+  // Hierarquia e permissões
+  primarySectorId?: string
+  primarySectorName?: string
+  reportsToUserId?: string // Responsável superior direto
+  reportsToUserName?: string
+  permissionSource?: 'usuario_direto' | 'setor_vinculado' | 'hibrido'
+  customModulePermissions?: ModulePermission[]
+  customRowLevelRules?: RowLevelSecurityRule[]
+  effectiveScopeSummary?: string
 }
 
 export interface RequesterMaster {
@@ -1627,73 +1708,468 @@ export const MOCK_ORDERS_MODULE = MOCK_RECENT_OS
 
 // ==================== MASTER DATA SEEDS ====================
 
-// 1. Setores Mestres
+// 1. Setores Mestres Hierárquicos (Setores Pais, Células, Responsáveis e Subordinados)
 export const MOCK_SECTORS_MASTER: SectorMaster[] = [
+  // --- SETOR DE COSTURA (PAI) ---
+  {
+    id: 'sec-costura',
+    code: 'COS-00',
+    name: 'Setor de Costura & Confecção',
+    description:
+      'Área fabril têxtil e montagem de vestuário industrial Dicorpo com linhas de pesponto e overlock',
+    type: 'setor',
+    manager: 'Helena Ribeiro (Supervisora Geral de Costura)',
+    leadUserId: 'usr-sup-costura',
+    leadUserName: 'Helena Ribeiro',
+    leadUserRole: 'Supervisora de Costura',
+    leadUserEmail: 'helena.costura@dicorpo.ind.br',
+    subordinateUserIds: ['usr-cel-cost1', 'usr-cel-cost2', 'usr-op-cost3'],
+    subordinateRequesterIds: ['req-cost-1', 'req-cost-2'],
+    subordinateUsers: [
+      {
+        id: 'usr-cel-cost1',
+        name: 'Carla Silveira',
+        role: 'Líder Célula Costura 01',
+        email: 'carla.costura@dicorpo.ind.br',
+        isDirectSubordinate: true,
+      },
+      {
+        id: 'usr-cel-cost2',
+        name: 'Patrícia Prado',
+        role: 'Líder Célula Costura 02',
+        email: 'patricia.costura@dicorpo.ind.br',
+        isDirectSubordinate: true,
+      },
+      {
+        id: 'usr-op-cost3',
+        name: 'Renata Souza',
+        role: 'Operadora Costureira Especialista',
+        email: 'renata.costura@dicorpo.ind.br',
+        isDirectSubordinate: true,
+      },
+    ],
+    permissions: {
+      defaultModulePermissions: [
+        {
+          moduleId: 'os',
+          moduleName: 'Ordens de Serviço',
+          canView: true,
+          canCreate: true,
+          canEdit: true,
+          canDelete: false,
+          canApprove: true,
+        },
+        {
+          moduleId: 'equipamentos',
+          moduleName: 'Equipamentos',
+          canView: true,
+          canCreate: false,
+          canEdit: true,
+          canDelete: false,
+        },
+        {
+          moduleId: 'planejamento',
+          moduleName: 'Planejamento',
+          canView: true,
+          canCreate: true,
+          canEdit: true,
+          canDelete: false,
+        },
+        {
+          moduleId: 'indicadores',
+          moduleName: 'Indicadores',
+          canView: true,
+          canCreate: false,
+          canEdit: false,
+          canDelete: false,
+          canExport: true,
+        },
+      ],
+      rowLevelRules: [
+        { entity: 'work_orders', scope: 'setor_e_subordinados' },
+        { entity: 'equipments', scope: 'setor_e_subordinados' },
+      ],
+      allowCrossSectorView: false,
+    },
+    locationCount: 3,
+    assetCount: 8,
+    color: '#E63946',
+    status: 'Ativo',
+    shifts: ['Turno A', 'Turno B'],
+  },
+  // --- CÉLULAS DO SETOR DE COSTURA (FILHAS) ---
+  {
+    id: 'sec-costura-cel1',
+    code: 'COS-CEL-01',
+    name: 'Célula de Costura 01 - Linha Reta & Overlock',
+    description: 'Bancadas de máquinas pespontadeiras e overlock 5 fios para peças técnicas',
+    type: 'celula',
+    parentId: 'sec-costura',
+    parentName: 'Setor de Costura & Confecção',
+    manager: 'Carla Silveira (Líder de Célula)',
+    leadUserId: 'usr-cel-cost1',
+    leadUserName: 'Carla Silveira',
+    leadUserRole: 'Líder de Célula de Costura',
+    leadUserEmail: 'carla.costura@dicorpo.ind.br',
+    subordinateUserIds: ['usr-op-cost3'],
+    subordinateRequesterIds: ['req-cost-1'],
+    subordinateUsers: [
+      {
+        id: 'usr-op-cost3',
+        name: 'Renata Souza',
+        role: 'Operadora Costureira',
+        email: 'renata.costura@dicorpo.ind.br',
+        isDirectSubordinate: true,
+      },
+    ],
+    permissions: {
+      defaultModulePermissions: [
+        {
+          moduleId: 'os',
+          moduleName: 'Ordens de Serviço',
+          canView: true,
+          canCreate: true,
+          canEdit: true,
+          canDelete: false,
+          canApprove: false,
+        },
+        {
+          moduleId: 'equipamentos',
+          moduleName: 'Equipamentos',
+          canView: true,
+          canCreate: false,
+          canEdit: false,
+          canDelete: false,
+        },
+      ],
+      rowLevelRules: [
+        { entity: 'work_orders', scope: 'proprio_setor' },
+        { entity: 'equipments', scope: 'proprio_setor' },
+      ],
+      allowCrossSectorView: false,
+    },
+    locationCount: 1,
+    assetCount: 4,
+    color: '#E63946',
+    status: 'Ativo',
+    shifts: ['Turno A'],
+  },
+  {
+    id: 'sec-costura-cel2',
+    code: 'COS-CEL-02',
+    name: 'Célula de Costura 02 - Acabamento & Travete',
+    description:
+      'Máquinas de casear eletrônicas, travete automático e prensas térmicas de etiquetas',
+    type: 'celula',
+    parentId: 'sec-costura',
+    parentName: 'Setor de Costura & Confecção',
+    manager: 'Patrícia Prado (Líder de Célula)',
+    leadUserId: 'usr-cel-cost2',
+    leadUserName: 'Patrícia Prado',
+    leadUserRole: 'Líder de Célula de Acabamento',
+    leadUserEmail: 'patricia.costura@dicorpo.ind.br',
+    subordinateUserIds: [],
+    subordinateRequesterIds: ['req-cost-2'],
+    subordinateUsers: [],
+    permissions: {
+      defaultModulePermissions: [
+        {
+          moduleId: 'os',
+          moduleName: 'Ordens de Serviço',
+          canView: true,
+          canCreate: true,
+          canEdit: true,
+          canDelete: false,
+          canApprove: false,
+        },
+      ],
+      rowLevelRules: [{ entity: 'work_orders', scope: 'proprio_setor' }],
+      allowCrossSectorView: false,
+    },
+    locationCount: 1,
+    assetCount: 4,
+    color: '#E63946',
+    status: 'Ativo',
+    shifts: ['Turno B'],
+  },
+
+  // --- SETOR ESTAMPARIA A (PAI) ---
   {
     id: 'sec-1',
     code: 'EST-A',
     name: 'Estamparia A',
     description: 'Linha pesada de prensas hidráulicas, conformação e corte de chapas',
-    manager: 'Marcos Almeida',
+    type: 'setor',
+    manager: 'Marcos Almeida (Supervisor de Estamparia)',
+    leadUserId: 'usr-op',
+    leadUserName: 'Marcos Almeida',
+    leadUserRole: 'Supervisor / Operador Líder',
+    leadUserEmail: 'marcos.almeida@dicorpo.ind.br',
+    subordinateUserIds: ['usr-op-est2'],
+    subordinateRequesterIds: ['req-1', 'req-7'],
+    subordinateUsers: [
+      {
+        id: 'usr-op-est2',
+        name: 'Thiago Faria',
+        role: 'Operador Prensa Hidráulica',
+        email: 'thiago.estamparia@dicorpo.ind.br',
+        isDirectSubordinate: true,
+      },
+    ],
+    permissions: {
+      defaultModulePermissions: [
+        {
+          moduleId: 'os',
+          moduleName: 'Ordens de Serviço',
+          canView: true,
+          canCreate: true,
+          canEdit: true,
+          canDelete: false,
+          canApprove: true,
+        },
+        {
+          moduleId: 'equipamentos',
+          moduleName: 'Equipamentos',
+          canView: true,
+          canCreate: false,
+          canEdit: true,
+          canDelete: false,
+        },
+        {
+          moduleId: 'estoque',
+          moduleName: 'Estoque de Peças',
+          canView: true,
+          canCreate: false,
+          canEdit: false,
+          canDelete: false,
+        },
+      ],
+      rowLevelRules: [
+        { entity: 'work_orders', scope: 'setor_e_subordinados' },
+        { entity: 'equipments', scope: 'setor_e_subordinados' },
+      ],
+      allowCrossSectorView: false,
+    },
     locationCount: 3,
     assetCount: 4,
     color: '#E63946',
     status: 'Ativo',
+    shifts: ['Turno A', 'Turno B'],
   },
+  // --- CÉLULA DE ESTAMPARIA (FILHA) ---
+  {
+    id: 'sec-1-cel1',
+    code: 'EST-CEL-01',
+    name: 'Célula de Prensagem Rápida 300T',
+    description: 'Prensas Schuler com alimentação automatizada por robô transfer',
+    type: 'celula',
+    parentId: 'sec-1',
+    parentName: 'Estamparia A',
+    manager: 'Thiago Faria',
+    leadUserId: 'usr-op-est2',
+    leadUserName: 'Thiago Faria',
+    leadUserRole: 'Operador Responsável de Prensa',
+    subordinateUserIds: [],
+    subordinateRequesterIds: ['req-1'],
+    subordinateUsers: [],
+    locationCount: 1,
+    assetCount: 2,
+    color: '#E63946',
+    status: 'Ativo',
+    shifts: ['Turno A'],
+  },
+
+  // --- SETOR USINAGEM PESADA (PAI) ---
   {
     id: 'sec-2',
     code: 'USI-01',
     name: 'Usinagem Pesada',
     description: 'Células CNC, tornos automáticos, fresadoras e retíficas industriais',
-    manager: 'Lucas Silva',
+    type: 'setor',
+    manager: 'Lucas Silva (Supervisor de Usinagem)',
+    leadUserId: 'usr-sup-usi',
+    leadUserName: 'Lucas Silva',
+    leadUserRole: 'Supervisor de Usinagem & CNC',
+    leadUserEmail: 'lucas.silva@dicorpo.ind.br',
+    subordinateUserIds: ['usr-op-cnc1', 'usr-op-cnc2'],
+    subordinateRequesterIds: ['req-2', 'req-8'],
+    subordinateUsers: [
+      {
+        id: 'usr-op-cnc1',
+        name: 'Diego Ferreira',
+        role: 'Programador Torno CNC',
+        email: 'diego.cnc@dicorpo.ind.br',
+        isDirectSubordinate: true,
+      },
+      {
+        id: 'usr-op-cnc2',
+        name: 'Gabriel Moura',
+        role: 'Operador Centro de Usinagem 5 Eixos',
+        email: 'gabriel.cnc@dicorpo.ind.br',
+        isDirectSubordinate: true,
+      },
+    ],
+    permissions: {
+      defaultModulePermissions: [
+        {
+          moduleId: 'os',
+          moduleName: 'Ordens de Serviço',
+          canView: true,
+          canCreate: true,
+          canEdit: true,
+          canDelete: false,
+          canApprove: true,
+        },
+        {
+          moduleId: 'equipamentos',
+          moduleName: 'Equipamentos',
+          canView: true,
+          canCreate: false,
+          canEdit: true,
+          canDelete: false,
+        },
+        {
+          moduleId: 'planejamento',
+          moduleName: 'Planejamento',
+          canView: true,
+          canCreate: true,
+          canEdit: true,
+          canDelete: false,
+        },
+      ],
+      rowLevelRules: [
+        { entity: 'work_orders', scope: 'setor_e_subordinados' },
+        { entity: 'equipments', scope: 'setor_e_subordinados' },
+      ],
+      allowCrossSectorView: false,
+    },
     locationCount: 4,
     assetCount: 6,
     color: '#4DA3FF',
     status: 'Ativo',
+    shifts: ['Turno A', 'Turno B', 'Turno C'],
   },
+  // --- CÉLULA USINAGEM (FILHA) ---
+  {
+    id: 'sec-2-cel1',
+    code: 'USI-CEL-01',
+    name: 'Célula de Centros de Usinagem 5 Eixos',
+    description: 'Usinagem de blocos e moldes com comando Fanuc e Siemens 840D',
+    type: 'celula',
+    parentId: 'sec-2',
+    parentName: 'Usinagem Pesada',
+    manager: 'Diego Ferreira',
+    leadUserId: 'usr-op-cnc1',
+    leadUserName: 'Diego Ferreira',
+    leadUserRole: 'Líder Técnico CNC',
+    subordinateUserIds: ['usr-op-cnc2'],
+    subordinateRequesterIds: ['req-2'],
+    subordinateUsers: [
+      {
+        id: 'usr-op-cnc2',
+        name: 'Gabriel Moura',
+        role: 'Operador CNC',
+        email: 'gabriel.cnc@dicorpo.ind.br',
+        isDirectSubordinate: true,
+      },
+    ],
+    locationCount: 2,
+    assetCount: 3,
+    color: '#4DA3FF',
+    status: 'Ativo',
+    shifts: ['Turno A', 'Turno B'],
+  },
+
+  // --- SETOR LINHA DE MONTAGEM (PAI) ---
   {
     id: 'sec-3',
     code: 'MON-02',
     name: 'Linha de Montagem',
     description: 'Esteiras de transporte, postos de montagem final e embalagem',
+    type: 'setor',
     manager: 'Roberto Santos',
+    leadUserId: 'usr-pcm',
+    leadUserName: 'Roberto Santos',
+    leadUserRole: 'Líder Geral de Montagem',
+    subordinateUserIds: [],
+    subordinateRequesterIds: ['req-8'],
+    subordinateUsers: [],
     locationCount: 2,
     assetCount: 5,
     color: '#3DD68C',
     status: 'Ativo',
+    shifts: ['Turno A', 'Turno B'],
   },
+
+  // --- SETOR UTILIDADES (PAI) ---
   {
     id: 'sec-4',
     code: 'UTI-01',
-    name: 'Utilidades',
+    name: 'Utilidades & Infraestrutura',
     description: 'Central de ar comprimido, caldeiras a vapor, subestação e chillers',
+    type: 'setor',
     manager: 'Robson Silva',
+    leadUserId: 'usr-admin',
+    leadUserName: 'Robson Silva',
+    leadUserRole: 'Supervisor de Manutenção & Utilidades',
+    subordinateUserIds: ['usr-pcm'],
+    subordinateRequesterIds: ['req-3', 'req-6'],
+    subordinateUsers: [
+      {
+        id: 'usr-pcm',
+        name: 'Planejador PCM Dicorpo',
+        role: 'Planejador PCM',
+        email: 'pcm@dicorpo.ind.br',
+        isDirectSubordinate: true,
+      },
+    ],
     locationCount: 4,
     assetCount: 7,
     color: '#FFB020',
     status: 'Ativo',
+    shifts: ['Turno A', 'Turno B', 'Turno C'],
   },
+
+  // --- SETOR INJEÇÃO PLÁSTICA (PAI) ---
   {
     id: 'sec-5',
     code: 'INJ-01',
     name: 'Injeção Plástica',
     description: 'Termoplásticos, moldes de injeção e periféricos de aquecimento',
+    type: 'setor',
     manager: 'Juliana Costa',
+    leadUserId: 'usr-eng-proc',
+    leadUserName: 'Juliana Costa',
+    leadUserRole: 'Engenheira de Processos & Injeção',
+    subordinateUserIds: [],
+    subordinateRequesterIds: ['req-4'],
+    subordinateUsers: [],
     locationCount: 2,
     assetCount: 3,
     color: '#9D4EDD',
     status: 'Ativo',
+    shifts: ['Administrativo', 'Turno A'],
   },
+
+  // --- SETOR ALMOXARIFADO GERAL (PAI) ---
   {
     id: 'sec-6',
     code: 'ALM-01',
     name: 'Almoxarifado Geral',
     description: 'Estoque de matéria-prima, peças de reposição e pontes rolantes',
+    type: 'setor',
     manager: 'Valdir Santos',
+    leadUserId: 'usr-op',
+    leadUserName: 'Valdir Santos',
+    leadUserRole: 'Supervisor de Logística & Elevação',
+    subordinateUserIds: [],
+    subordinateRequesterIds: ['req-5'],
+    subordinateUsers: [],
     locationCount: 2,
     assetCount: 2,
     color: '#64748B',
     status: 'Ativo',
+    shifts: ['Turno A', 'Turno B'],
   },
 ]
 
@@ -1811,7 +2287,7 @@ export const MOCK_LOCATIONS_MASTER: LocationMaster[] = [
   },
 ]
 
-// Usuários Administrativos e Operadores do Sistema Dicorpo
+// Usuários Administrativos e Operadores do Sistema Dicorpo (com Hierarquia & Permissões)
 export const MOCK_ADMIN_USERS: AdminUser[] = [
   {
     id: 'usr-admin',
@@ -1824,19 +2300,102 @@ export const MOCK_ADMIN_USERS: AdminUser[] = [
     shift: 'Administrativo',
     status: 'Ativo',
     avatarColor: '#E63946',
+    permissionSource: 'usuario_direto',
+    primarySectorId: 'sec-4',
+    primarySectorName: 'Utilidades & Infraestrutura',
+    effectiveScopeSummary: 'Acesso Global Ilimitado (Master) a todos os setores e módulos',
+  },
+  {
+    id: 'usr-sup-costura',
+    name: 'Helena Ribeiro',
+    email: 'helena.costura@dicorpo.ind.br',
+    initials: 'HR',
+    role: 'Supervisor',
+    accessLevel: 'Gestão',
+    department: 'Setor de Costura & Confecção',
+    shift: 'Turno A',
+    status: 'Ativo',
+    avatarColor: '#E63946',
+    primarySectorId: 'sec-costura',
+    primarySectorName: 'Setor de Costura & Confecção',
+    permissionSource: 'setor_vinculado',
+    reportsToUserId: 'usr-admin',
+    reportsToUserName: 'Administrador Geral Dicorpo',
+    effectiveScopeSummary:
+      'Setor de Costura + Células vinculadas (Linha Reta, Acabamento e Subordinados)',
+  },
+  {
+    id: 'usr-cel-cost1',
+    name: 'Carla Silveira',
+    email: 'carla.costura@dicorpo.ind.br',
+    initials: 'CS',
+    role: 'Líder de Célula',
+    accessLevel: 'Operação',
+    department: 'Célula de Costura 01',
+    shift: 'Turno A',
+    status: 'Ativo',
+    avatarColor: '#FF5A67',
+    primarySectorId: 'sec-costura-cel1',
+    primarySectorName: 'Célula de Costura 01 - Linha Reta & Overlock',
+    permissionSource: 'setor_vinculado',
+    reportsToUserId: 'usr-sup-costura',
+    reportsToUserName: 'Helena Ribeiro',
+    effectiveScopeSummary: 'Escopo restrito à Célula 01 e subordinadas operacionais diretas',
+  },
+  {
+    id: 'usr-cel-cost2',
+    name: 'Patrícia Prado',
+    email: 'patricia.costura@dicorpo.ind.br',
+    initials: 'PP',
+    role: 'Líder de Célula',
+    accessLevel: 'Operação',
+    department: 'Célula de Costura 02',
+    shift: 'Turno B',
+    status: 'Ativo',
+    avatarColor: '#9D4EDD',
+    primarySectorId: 'sec-costura-cel2',
+    primarySectorName: 'Célula de Costura 02 - Acabamento & Travete',
+    permissionSource: 'setor_vinculado',
+    reportsToUserId: 'usr-sup-costura',
+    reportsToUserName: 'Helena Ribeiro',
+    effectiveScopeSummary: 'Escopo restrito à Célula 02 (Acabamento)',
+  },
+  {
+    id: 'usr-op-cost3',
+    name: 'Renata Souza',
+    email: 'renata.costura@dicorpo.ind.br',
+    initials: 'RS',
+    role: 'Operador',
+    accessLevel: 'Operação',
+    department: 'Costura - Chão de Fábrica',
+    shift: 'Turno A',
+    status: 'Ativo',
+    avatarColor: '#3DD68C',
+    primarySectorId: 'sec-costura-cel1',
+    primarySectorName: 'Célula de Costura 01 - Linha Reta & Overlock',
+    permissionSource: 'setor_vinculado',
+    reportsToUserId: 'usr-cel-cost1',
+    reportsToUserName: 'Carla Silveira',
+    effectiveScopeSummary: 'Apenas abertura e acompanhamento das próprias OSs na Célula 01',
   },
   {
     id: 'usr-op',
-    name: 'Operador Dicorpo',
+    name: 'Operador Dicorpo (Marcos Almeida)',
     email: 'operador@dicorpo.ind.br',
     initials: 'OP',
-    role: 'Operador',
+    role: 'Supervisor',
     accessLevel: 'Operação',
-    department: 'Chão de Fábrica / Linha 1',
+    department: 'Estamparia A',
     shift: 'Turno A',
     status: 'Ativo',
     linkedRequesterId: 'req-1',
     avatarColor: '#3DD68C',
+    primarySectorId: 'sec-1',
+    primarySectorName: 'Estamparia A',
+    permissionSource: 'hibrido',
+    reportsToUserId: 'usr-admin',
+    reportsToUserName: 'Administrador Geral Dicorpo',
+    effectiveScopeSummary: 'Estamparia A + Célula de Prensagem 300T e seus subordinados',
   },
   {
     id: 'usr-pcm',
@@ -1850,19 +2409,27 @@ export const MOCK_ADMIN_USERS: AdminUser[] = [
     status: 'Ativo',
     linkedRequesterId: 'req-7',
     avatarColor: '#4DA3FF',
+    permissionSource: 'usuario_direto',
+    effectiveScopeSummary: 'Gestão de ordens, planos preventivos e indicadores de todas as linhas',
   },
   {
     id: 'usr-sup-usi',
     name: 'Lucas Silva',
     email: 'lucas.silva@dicorpo.ind.br',
     initials: 'LS',
-    role: 'Operador',
+    role: 'Supervisor',
     accessLevel: 'Operação',
     department: 'Usinagem Pesada',
     shift: 'Turno A',
     status: 'Ativo',
     linkedRequesterId: 'req-2',
     avatarColor: '#A371F7',
+    primarySectorId: 'sec-2',
+    primarySectorName: 'Usinagem Pesada',
+    permissionSource: 'setor_vinculado',
+    reportsToUserId: 'usr-admin',
+    reportsToUserName: 'Administrador Geral Dicorpo',
+    effectiveScopeSummary: 'Usinagem Pesada + Células CNC e operadores subordinados',
   },
   {
     id: 'usr-eng-proc',
@@ -1876,11 +2443,57 @@ export const MOCK_ADMIN_USERS: AdminUser[] = [
     status: 'Ativo',
     linkedRequesterId: 'req-4',
     avatarColor: '#FFB020',
+    primarySectorId: 'sec-5',
+    primarySectorName: 'Injeção Plástica',
+    permissionSource: 'setor_vinculado',
+    reportsToUserId: 'usr-admin',
+    reportsToUserName: 'Administrador Geral Dicorpo',
+    effectiveScopeSummary: 'Setor de Injeção Plástica e aprovação técnica de serviços',
   },
 ]
 
 // 3. Solicitantes Mestres (Vinculados ao ecossistema de usuários administrativos)
 export const MOCK_REQUESTERS_MASTER: RequesterMaster[] = [
+  {
+    id: 'req-cost-1',
+    code: 'REQ-COS-01',
+    name: 'Carla Silveira',
+    email: 'carla.costura@dicorpo.ind.br',
+    phone: '(54) 99123-4567',
+    sectorId: 'sec-costura-cel1',
+    sectorName: 'Célula de Costura 01 - Linha Reta & Overlock',
+    role: 'Líder de Célula de Costura',
+    shift: 'Turno A',
+    status: 'ativo',
+    linkedUserId: 'usr-cel-cost1',
+    linkedUserName: 'Carla Silveira',
+    linkedUserEmail: 'carla.costura@dicorpo.ind.br',
+    linkedUserRole: 'Líder de Célula (Turno A)',
+    invitationSentAt: '2024-08-10 08:00',
+    invitationLastSentAt: '2024-08-10 08:00',
+    invitationCount: 1,
+    accessCompletedAt: '2024-08-10 08:20',
+  },
+  {
+    id: 'req-cost-2',
+    code: 'REQ-COS-02',
+    name: 'Patrícia Prado',
+    email: 'patricia.costura@dicorpo.ind.br',
+    phone: '(54) 99123-8899',
+    sectorId: 'sec-costura-cel2',
+    sectorName: 'Célula de Costura 02 - Acabamento & Travete',
+    role: 'Líder de Célula de Acabamento',
+    shift: 'Turno B',
+    status: 'ativo',
+    linkedUserId: 'usr-cel-cost2',
+    linkedUserName: 'Patrícia Prado',
+    linkedUserEmail: 'patricia.costura@dicorpo.ind.br',
+    linkedUserRole: 'Líder de Célula (Turno B)',
+    invitationSentAt: '2024-08-12 14:00',
+    invitationLastSentAt: '2024-08-12 14:00',
+    invitationCount: 1,
+    accessCompletedAt: '2024-08-12 14:30',
+  },
   {
     id: 'req-1',
     code: 'REQ-001',

@@ -29,6 +29,7 @@ import { Chip } from '@/components/common/Chip'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { RequesterStatusBadge } from '@/components/common/RequesterStatusBadge'
 import { RequesterModal } from '@/components/cadastros/RequesterModal'
+import { PermissionsScopePanel } from '@/components/cadastros/PermissionsScopePanel'
 import { useTheme } from '@/context/ThemeContext'
 import { useToast } from '@/hooks/use-toast'
 import { masterDataStore } from '@/data/masterDataStore'
@@ -40,9 +41,9 @@ export default function Administracao() {
   const navigate = useNavigate()
   const { theme, setTheme, isDark } = useTheme()
   const { toast } = useToast()
-  const [activeTab, setActiveTab] = useState<'geral' | 'turnos' | 'usuarios' | 'sistema'>(
-    'usuarios',
-  )
+  const [activeTab, setActiveTab] = useState<
+    'geral' | 'turnos' | 'usuarios' | 'permissoes' | 'sistema'
+  >('usuarios')
 
   // Dados do MasterDataStore
   const [adminUsers, setAdminUsers] = useState<AdminUser[]>(masterDataStore.getAdminUsers())
@@ -198,7 +199,14 @@ export default function Administracao() {
               icon={<Users size={13} />}
               onClick={() => setActiveTab('usuarios')}
             >
-              Usuários & Solicitantes ({requesters.length})
+              Usuários & Solicitantes ({adminUsers.length + requesters.length})
+            </Chip>
+            <Chip
+              variant={activeTab === 'permissoes' ? 'accent' : 'default'}
+              icon={<Shield size={13} />}
+              onClick={() => setActiveTab('permissoes')}
+            >
+              Matriz de Permissões & Escopo (RBAC)
             </Chip>
             <Chip
               variant={activeTab === 'turnos' ? 'accent' : 'default'}
@@ -498,6 +506,13 @@ export default function Administracao() {
                 </table>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Tab: Permissões & Escopo */}
+        {activeTab === 'permissoes' && (
+          <div className="pt-1 animate-in fade-in">
+            <PermissionsScopePanel adminUsers={adminUsers} sectors={sectors} />
           </div>
         )}
 

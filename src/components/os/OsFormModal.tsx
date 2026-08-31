@@ -1264,6 +1264,7 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
         onClose={() => setModalQuickSector(false)}
         onSave={handleSavedSector}
         initialName={initialQueryString}
+        allSectors={sectors}
       />
 
       <LocationModal

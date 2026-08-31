@@ -15,6 +15,9 @@ import {
   StockItem,
   PreventivePlan,
   CalendarEvent,
+  ModulePermission,
+  RowLevelSecurityRule,
+  RowLevelScope,
   MOCK_SECTORS_MASTER,
   MOCK_LOCATIONS_MASTER,
   MOCK_REQUESTERS_MASTER,
@@ -280,12 +283,82 @@ class MasterDataStore {
     this.listeners.forEach((l) => l())
   }
 
-  // --- SETORES ---
+  // --- SETORES HIERÁRQUICOS ---
   getSectors(): SectorMaster[] {
     return [...this.sectors]
   }
 
+  getSectorById(id: string): SectorMaster | undefined {
+    return this.sectors.find((s) => s.id === id)
+  }
+
+  /**
+   * Retorna os setores raízes (que não possuem parentId)
+   */
+  getRootSectors(): SectorMaster[] {
+    return this.sectors.filter((s) => !s.parentId)
+  }
+
+  /**
+   * Retorna as células ou sub-setores vinculados a um setor pai
+   */
+  getChildSectors(parentId: string): SectorMaster[] {
+    return this.sectors.filter((s) => s.parentId === parentId)
+  }
+
+  /**
+   * Retorna todos os IDs do setor e suas células descendentes
+   */
+  getSectorAndDescendantIds(sectorId: string): string[] {
+    const ids: string[] = [sectorId]
+    const children = this.getChildSectors(sectorId)
+    children.forEach((c) => {
+      ids.push(...this.getSectorAndDescendantIds(c.id))
+    })
+    return ids
+  }
+
   saveSector(sector: SectorMaster): SectorMaster {
+    // Sincronizar nome do pai se houver parentId
+    if (sector.parentId) {
+      const parent = this.sectors.find((s) => s.id === sector.parentId)
+      if (parent) {
+        sector.parentName = parent.name
+      }
+    } else {
+      sector.parentName = undefined
+    }
+
+    // Sincronizar dados do lead/responsável se informado
+    if (sector.leadUserId) {
+      const leadUser = this.adminUsers.find((u) => u.id === sector.leadUserId)
+      if (leadUser) {
+        sector.leadUserName = leadUser.name
+        sector.leadUserRole = leadUser.role
+        sector.leadUserEmail = leadUser.email
+        if (!sector.manager) {
+          sector.manager = leadUser.name
+        }
+      }
+    }
+
+    // Sincronizar lista expandida de subordinados
+    if (sector.subordinateUserIds && sector.subordinateUserIds.length > 0) {
+      sector.subordinateUsers = sector.subordinateUserIds
+        .map((uid) => {
+          const user = this.adminUsers.find((u) => u.id === uid)
+          if (!user) return null
+          return {
+            id: user.id,
+            name: user.name,
+            role: user.role,
+            email: user.email,
+            isDirectSubordinate: true,
+          }
+        })
+        .filter(Boolean) as any
+    }
+
     const idx = this.sectors.findIndex((s) => s.id === sector.id)
     if (idx >= 0) {
       this.sectors[idx] = sector
@@ -297,8 +370,71 @@ class MasterDataStore {
   }
 
   deleteSector(id: string): void {
-    this.sectors = this.sectors.filter((s) => s.id !== id)
+    // Ao deletar um pai, limpa parentId dos filhos
+    this.sectors = this.sectors
+      .filter((s) => s.id !== id)
+      .map((s) => {
+        if (s.parentId === id) {
+          return { ...s, parentId: undefined, parentName: undefined, type: 'setor' as const }
+        }
+        return s
+      })
     this.notify()
+  }
+
+  /**
+   * Calcula o escopo de acesso efetivo de um usuário administrativo
+   */
+  getUserEffectivePermissions(userId: string) {
+    const user = this.adminUsers.find((u) => u.id === userId)
+    if (!user) return null
+
+    // Usuário Master tem acesso total
+    if (user.accessLevel === 'Master') {
+      return {
+        scope: 'todos' as const,
+        allowedSectorIds: this.sectors.map((s) => s.id),
+        allowedSectors: this.sectors,
+        isGlobalAdmin: true,
+        summary: 'Acesso Global Ilimitado a todos os módulos e linhas.',
+      }
+    }
+
+    // Setor primário do usuário
+    const userSector = this.sectors.find(
+      (s) => s.id === user.primarySectorId || s.name === user.department,
+    )
+
+    let allowedSectorIds: string[] = []
+    let scopeDesc = ''
+
+    if (userSector) {
+      // Se é gestor/supervisor ou líder, inclui o setor e todos os filhos
+      if (user.accessLevel === 'Gestão' || user.role === 'Supervisor') {
+        allowedSectorIds = this.getSectorAndDescendantIds(userSector.id)
+        scopeDesc = `${userSector.name} e células/subordinados dependentes`
+      } else {
+        // Operador comum: somente o setor/célula onde está lotado
+        allowedSectorIds = [userSector.id]
+        scopeDesc = `Apenas ${userSector.name}`
+      }
+    } else {
+      allowedSectorIds = []
+      scopeDesc = 'Sem setor vinculado (restrito aos próprios registros)'
+    }
+
+    const allowedSectors = this.sectors.filter((s) => allowedSectorIds.includes(s.id))
+
+    const computedScope: RowLevelScope =
+      user.accessLevel === 'Gestão' ? 'setor_e_subordinados' : 'proprio_setor'
+
+    return {
+      scope: computedScope,
+      allowedSectorIds,
+      allowedSectors,
+      isGlobalAdmin: false,
+      summary: scopeDesc,
+    }
   }
 
   // --- LOCAIS ---
