@@ -54,6 +54,24 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
   const [location, setLocation] = useState('Galpão 02 - Linha 1')
   const [equipmentName, setEquipmentName] = useState('Prensa Hidráulica 300T')
   const [equipmentCode, setEquipmentCode] = useState(initialEquipmentCode || 'PRE-003')
+
+  // Auto-sync equipment if initialEquipmentCode is provided
+  React.useEffect(() => {
+    if (initialEquipmentCode) {
+      setEquipmentCode(initialEquipmentCode)
+      const matched = MOCK_EQUIPMENT_LIST.find(
+        (e) =>
+          e.code.toLowerCase() === initialEquipmentCode.toLowerCase() ||
+          (e.qrCode && e.qrCode.toLowerCase() === initialEquipmentCode.toLowerCase()),
+      )
+      if (matched) {
+        setEquipmentName(matched.name)
+        setSector(matched.sector)
+        if (matched.location) setLocation(matched.location)
+        if (matched.category) setCategory(matched.category)
+      }
+    }
+  }, [initialEquipmentCode, isOpen])
   const [category, setCategory] = useState('Hidráulica')
   const [requesterName, setRequesterName] = useState('Marcos Almeida (Operador Líder)')
   const [priority, setPriority] = useState<OSPriority>('Alta')

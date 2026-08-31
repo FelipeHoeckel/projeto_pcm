@@ -10,7 +10,11 @@ import {
   Calendar,
   Plus,
   Trash2,
+  Sparkles,
+  Copy,
 } from 'lucide-react'
+import { QrCodeDisplay } from '@/components/common/QrCodeDisplay'
+import { useToast } from '@/hooks/use-toast'
 import {
   Equipment,
   SectorMaster,
@@ -39,6 +43,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
   locationsList,
   modelsList,
 }) => {
+  const { toast } = useToast()
   const [activeTab, setActiveTab] = useState<'geral' | 'modelo' | 'tecnico' | 'preventivas'>(
     'geral',
   )
@@ -207,6 +212,32 @@ export const AssetModal: React.FC<AssetModalProps> = ({
 
   const handleRemoveSchedule = (id: string) => {
     setSchedules(schedules.filter((s) => s.id !== id))
+  }
+
+  const handleGenerateQrCode = () => {
+    const cleanCode = (code || 'NEW').replace(/[^A-Z0-9]/gi, '').toUpperCase()
+    const randomDigits = Math.floor(1000 + Math.random() * 9000)
+    const newQr = `PCM-QR-${cleanCode}-${randomDigits}`
+    setQrCode(newQr)
+    toast({
+      title: 'QR Code gerado!',
+      description: `Novo código ${newQr} gerado com sucesso.`,
+    })
+  }
+
+  const handleCopyForPrint = () => {
+    try {
+      navigator.clipboard.writeText(qrCode)
+      toast({
+        title: 'Copiado para impressão!',
+        description: `Código ${qrCode} copiado para a área de transferência.`,
+      })
+    } catch {
+      toast({
+        title: 'QR Code',
+        description: qrCode,
+      })
+    }
   }
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -741,27 +772,66 @@ export const AssetModal: React.FC<AssetModalProps> = ({
           {/* TAB 4: QR CODE E PREVENTIVAS */}
           {activeTab === 'preventivas' && (
             <div className="space-y-4 animate-in fade-in">
-              <div className="p-3.5 rounded-xl bg-muted/40 border border-border flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-background border border-border flex items-center justify-center text-foreground font-mono">
-                    <QrIcon size={22} />
+              {/* QR Code Section: Visual Display + Manual Input + Generator Button */}
+              <div className="p-4 rounded-xl bg-muted/30 border border-border">
+                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-border/70">
+                  <QrIcon size={16} className="text-[#E63946]" />
+                  <span className="font-condensed font-bold text-xs uppercase tracking-wider text-foreground">
+                    Identificação Visual & Etiqueta QR Code do Ativo
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                  {/* Left: Visual QR Code Display */}
+                  <div className="md:col-span-5 flex flex-col items-center justify-center p-3 rounded-lg bg-card/60 border border-border/70">
+                    <QrCodeDisplay
+                      value={qrCode || `PCM-QR-${(code || 'ATV').replace(/[^A-Z0-9]/gi, '')}`}
+                      size={120}
+                      showActions={false}
+                      assetCode={code}
+                      assetName={name || 'Ativo Fabril'}
+                    />
                   </div>
-                  <div>
-                    <span className="font-condensed font-bold text-xs uppercase text-foreground block">
-                      QR Code Identificador do Ativo
-                    </span>
-                    <span className="font-mono text-[11px] text-muted-foreground font-semibold">
-                      {qrCode || 'PCM-QR-NEW'}
-                    </span>
+
+                  {/* Right: Manual Input + Action Buttons */}
+                  <div className="md:col-span-7 space-y-3 text-xs">
+                    <div>
+                      <label className="block text-[11px] font-condensed font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                        Código do QR Code (Manual ou Gerado) *
+                      </label>
+                      <input
+                        type="text"
+                        value={qrCode}
+                        onChange={(e) => setQrCode(e.target.value)}
+                        placeholder="Ex: PCM-QR-PRE003-8821"
+                        className="w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground text-xs font-mono font-bold focus:ring-2 focus:ring-[#E63946] focus:outline-none"
+                      />
+                      <p className="text-[10px] text-muted-foreground mt-1 font-sans">
+                        Identificador único escaneável pelo operador no chão de fábrica.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleGenerateQrCode}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-condensed font-bold uppercase tracking-wider transition-all shadow-sm"
+                      >
+                        <Sparkles size={13} />
+                        Gerar QR Code
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleCopyForPrint}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-card hover:bg-muted border border-border text-foreground text-xs font-condensed font-bold uppercase tracking-wider transition-colors"
+                      >
+                        <Copy size={13} />
+                        Copiar para Impressão
+                      </button>
+                    </div>
                   </div>
                 </div>
-                <input
-                  type="text"
-                  value={qrCode}
-                  onChange={(e) => setQrCode(e.target.value)}
-                  placeholder="Tag QR Code"
-                  className="w-44 h-8 px-2.5 rounded-md bg-background border border-border text-foreground text-xs font-mono font-bold focus:ring-2 focus:ring-[#E63946] focus:outline-none"
-                />
               </div>
 
               {/* Add maintenance schedule */}

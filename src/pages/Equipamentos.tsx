@@ -51,6 +51,7 @@ import {
 } from '@/data/mockData'
 import { AssetModal } from '@/components/cadastros/AssetModal'
 import { MachineModelModal } from '@/components/cadastros/MachineModelModal'
+import { QrCodeDisplay } from '@/components/common/QrCodeDisplay'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -856,27 +857,40 @@ export default function Equipamentos() {
                       </button>
                     </div>
 
-                    <div className="p-4 rounded-xl bg-card border border-border space-y-2.5">
+                    <div className="p-4 rounded-xl bg-card border border-border space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="font-condensed font-bold uppercase text-foreground flex items-center gap-1.5">
                           <QrIcon size={14} className="text-[#3DD68C]" />
                           Identificação no Chão de Fábrica
                         </span>
-                        <span className="text-[10px] font-mono text-[#3DD68C] font-bold px-2 py-0.5 rounded bg-[#3DD68C]/10">
+                        <span className="text-[10px] font-mono text-[#3DD68C] font-bold px-2 py-0.5 rounded bg-[#3DD68C]/10 border border-[#3DD68C]/30">
                           QR Code Ativo
                         </span>
                       </div>
-                      <p className="font-mono text-foreground font-bold text-sm">
-                        {selectedEquipment.qrCode || `PCM-QR-${selectedEquipment.code}`}
-                      </p>
-                      <p className="text-muted-foreground text-[11px]">
-                        Escaneável via smartphone para abertura imediata de chamados e consulta de
-                        ficha técnica.
-                      </p>
+
+                      <div className="flex flex-col sm:flex-row items-center gap-4 bg-muted/20 p-3 rounded-lg border border-border/70">
+                        <QrCodeDisplay
+                          value={selectedEquipment.qrCode || `PCM-QR-${selectedEquipment.code}`}
+                          size={120}
+                          showActions={false}
+                          assetCode={selectedEquipment.code}
+                          assetName={selectedEquipment.name}
+                        />
+                        <div className="space-y-1 text-xs">
+                          <span className="font-mono text-foreground font-bold text-xs block">
+                            {selectedEquipment.qrCode || `PCM-QR-${selectedEquipment.code}`}
+                          </span>
+                          <p className="text-muted-foreground text-[11px]">
+                            Escaneável via smartphone para abertura imediata de chamados e consulta
+                            técnica.
+                          </p>
+                        </div>
+                      </div>
+
                       <button
                         type="button"
                         onClick={() => navigate(`/qrcode?search=${selectedEquipment.code}`)}
-                        className="text-[#3DD68C] font-semibold text-xs hover:underline flex items-center gap-1 font-condensed uppercase pt-1"
+                        className="text-[#3DD68C] font-semibold text-xs hover:underline flex items-center gap-1 font-condensed uppercase pt-0.5"
                       >
                         Abrir gerador de etiqueta QR Code <ArrowUpRight size={12} />
                       </button>

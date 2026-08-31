@@ -48,6 +48,13 @@ export default function ChamadosOS() {
   const rawOriginParam = searchParams.get('origin')
   const rawEquipmentParam = searchParams.get('equipment') || searchParams.get('search')
 
+  // Auto-open modal or filter if equipment param is present and user requested it
+  React.useEffect(() => {
+    if (rawEquipmentParam) {
+      setSearchTerm(rawEquipmentParam)
+    }
+  }, [rawEquipmentParam])
+
   const resolveInitialType = () => {
     if (rawTypeParam === 'terceiros' || rawTypeParam === 'terceiro') return 'Serviço de Terceiros'
     if (rawTypeParam === 'preventiva' || rawTypeParam === 'Preventiva') return 'Preventiva'
@@ -557,6 +564,7 @@ export default function ChamadosOS() {
         onSubmit={handleCreateOrder}
         initialStatus={selectedStatusForNew}
         initialType={formInitialType}
+        initialEquipmentCode={rawEquipmentParam || undefined}
       />
     </div>
   )
