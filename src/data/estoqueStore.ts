@@ -2,7 +2,22 @@
 // Compartilhado entre páginas (/estoque, DetalheOS, chamados, etc.)
 import { MOCK_STOCK_ITEMS, StockItem, OSMaterial, WorkOrder } from '@/data/mockData'
 
-export type StockMovementType = 'entrada' | 'saida_os' | 'ajuste_inventario' | 'devolucao_os'
+export type StockMovementType =
+  | 'entrada'
+  | 'saida_os'
+  | 'saida_manual'
+  | 'ajuste_inventario'
+  | 'devolucao_os'
+
+export type ManualWithdrawalReason =
+  | 'Descarte / Peça Danificada'
+  | 'Testes de Bancada / Validação Técnica'
+  | 'Treinamento / Capacitação'
+  | 'Manutenção Predial / Infraestrutura Geral'
+  | 'Empréstimo entre Unidades / Almoxarifados'
+  | 'Ajuste Físico de Almoxarifado'
+  | 'Sobressalente para Projeto Especial'
+  | 'Outro Motivo'
 
 export interface StockMovement {
   id: string
@@ -15,7 +30,7 @@ export interface StockMovement {
   unit: string
   previousQuantity: number
   remainingQuantity: number
-  // Rastreabilidade por OS, Ativo e Usuário
+  // Rastreabilidade por OS, Ativo, Usuário e Saída Manual
   workOrderId?: string
   workOrderCode?: string
   equipmentId?: string
@@ -25,6 +40,8 @@ export interface StockMovement {
   userRole?: string
   reason?: string
   notes?: string
+  // Destinatário ou centro de custo / setor destino para saídas manuais
+  destinationSector?: string
 }
 
 export type PurchaseRequestStatus =
@@ -81,6 +98,24 @@ const INITIAL_MOVEMENTS: StockMovement[] = [
     technicianUser: 'Lucas Pereira',
     userRole: 'Eletrotécnico',
     notes: 'Substituição de vedações no cabeçote de injeção',
+  },
+  {
+    id: 'mov-manual-1',
+    timestamp: '02/09/2024 16:20',
+    type: 'saida_manual',
+    itemId: 'st-3',
+    itemCode: 'VALV-DIR-24V',
+    itemName: 'Válvula Direcional Solenoide 24V',
+    quantity: 1,
+    unit: 'un',
+    previousQuantity: 2,
+    remainingQuantity: 1,
+    technicianUser: 'Valdir Santos',
+    userRole: 'Almoxarife Líder',
+    reason:
+      'Testes de Bancada / Validação Técnica — Verificação de vazamento interno no laboratório',
+    destinationSector: 'Laboratório Hidráulico',
+    notes: 'Item direcionado para teste em bancada de testes de pressão',
   },
   {
     id: 'mov-2',
@@ -377,6 +412,98 @@ class StockStore {
     this.notify()
 
     return { success: true, movement: newMovement }
+  }
+
+  // 2.1 Registro de Saída Manual de Peça (fora do fluxo de uma OS)
+  registerManualStockWithdrawal(params: {
+    itemCodeOrId: string
+    quantity: number
+    technicianUser: string
+    userRole?: string
+    reason: string
+    destinationSector?: string
+    notes?: string
+  }): {
+    success: boolean
+    movement?: StockMovement
+    error?: string
+    remainingQty?: number
+    isBelowMin?: boolean
+    item?: StockItem
+  } {
+    const itemIndex = this.items.findIndex(
+      (i) =>
+        i.id === params.itemCodeOrId || i.code.toLowerCase() === params.itemCodeOrId.toLowerCase(),
+    )
+
+    if (itemIndex === -1) {
+      return { success: false, error: 'Item de estoque não encontrado.' }
+    }
+
+    const item = this.items[itemIndex]
+    const qty = Number(params.quantity) || 0
+
+    if (qty <= 0) {
+      return { success: false, error: 'A quantidade para saída manual deve ser maior que zero.' }
+    }
+
+    if (item.quantity < qty) {
+      return {
+        success: false,
+        error: `Saldo insuficiente em estoque! Saldo disponível: ${item.quantity} ${item.unit}. Quantidade solicitada: ${qty} ${item.unit}.`,
+      }
+    }
+
+    if (!params.reason?.trim()) {
+      return { success: false, error: 'Informe o motivo da saída manual.' }
+    }
+
+    if (!params.technicianUser?.trim()) {
+      return { success: false, error: 'Informe o responsável pela movimentação.' }
+    }
+
+    const prevQty = item.quantity
+    const remainingQty = prevQty - qty
+    const updatedStatus = this.computeItemStatus(remainingQty, item.minQuantity)
+    const isBelowMin = remainingQty <= item.minQuantity
+
+    // Atualiza o item de estoque
+    const updatedItem: StockItem = {
+      ...item,
+      quantity: remainingQty,
+      status: updatedStatus,
+    }
+    this.items[itemIndex] = updatedItem
+
+    // Registra a movimentação com rastreabilidade completa
+    const newMovement: StockMovement = {
+      id: `mov-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      timestamp: this.getFormattedNow(),
+      type: 'saida_manual',
+      itemId: item.id,
+      itemCode: item.code,
+      itemName: item.name,
+      quantity: qty,
+      unit: item.unit,
+      previousQuantity: prevQty,
+      remainingQuantity: remainingQty,
+      technicianUser: params.technicianUser.trim(),
+      userRole: params.userRole || 'Almoxarifado / Manutenção',
+      reason: params.reason.trim(),
+      destinationSector: params.destinationSector?.trim() || undefined,
+      notes: params.notes?.trim() || `Saída manual avulsa: ${params.reason.trim()}`,
+    }
+
+    this.movements.unshift(newMovement)
+    this.notify()
+
+    return {
+      success: true,
+      movement: newMovement,
+      remainingQty,
+      isBelowMin,
+      item: updatedItem,
+    }
   }
 
   // 3. Cadastrar Novo Item no Estoque

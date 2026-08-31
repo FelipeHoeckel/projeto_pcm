@@ -12,6 +12,7 @@ import {
   Layers,
   ArrowRight,
   ArrowDownRight,
+  ArrowDownLeft,
   ArrowUpRight,
   ShoppingCart,
   History,
@@ -29,8 +30,15 @@ import { Chip } from '@/components/common/Chip'
 import { StatCard } from '@/components/common/StatCard'
 import { ExportPdfButton } from '@/components/relatorios/ExportPdfButton'
 import { exportReportToPdf, getStockReportData } from '@/data/relatoriosService'
-import { stockStore, StockMovement, PurchaseRequest, PurchasePriority } from '@/data/estoqueStore'
+import {
+  stockStore,
+  StockMovement,
+  StockMovementType,
+  PurchaseRequest,
+  PurchasePriority,
+} from '@/data/estoqueStore'
 import { StockItem, MOCK_WORK_ORDERS } from '@/data/mockData'
+import { ManualStockWithdrawalModal } from '@/components/cadastros/ManualStockWithdrawalModal'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -53,8 +61,12 @@ export default function Estoque() {
     return unsubscribe
   }, [])
 
-  // Modais de Entrada de Peça e Cadastro de Item
+  // Modais de Entrada de Peça, Saída Manual e Cadastro de Item
   const [isEntryModalOpen, setIsEntryModalOpen] = useState(false)
+  const [isManualExitModalOpen, setIsManualExitModalOpen] = useState(false)
+  const [manualExitPreselectedItemId, setManualExitPreselectedItemId] = useState<
+    string | undefined
+  >(undefined)
   const [isNewItemModalOpen, setIsNewItemModalOpen] = useState(false)
   const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false)
 
@@ -63,7 +75,13 @@ export default function Estoque() {
   const [categoryFilter, setCategoryFilter] = useState<string>('todas')
   const [statusFilter, setStatusFilter] = useState<'todos' | 'critical_or_low' | 'normal'>('todos')
 
-  // Aba ativa do módulo de estoque: Catálogo, Movimentações (Entradas/Saídas por OS) ou Solicitações de Compra
+  // Filtros da aba de movimentações
+  const [movementTypeFilter, setMovementTypeFilter] = useState<
+    'todos' | 'saida_manual' | 'saida_os' | 'entrada'
+  >('todos')
+  const [movementSearch, setMovementSearch] = useState('')
+
+  // Aba ativa do módulo de estoque: Catálogo, Movimentações (Entradas/Saídas por OS e Manuais) ou Solicitações de Compra
   const [activeTab, setActiveTab] = useState<'catalogo' | 'movimentacoes' | 'compras'>('catalogo')
 
   // Estado do formulário de Entrada de Peça
@@ -102,6 +120,7 @@ export default function Estoque() {
     (p) => p.status === 'Pendente Almoxarifado' || p.status === 'Em Cotação',
   )
   const totalOSWithdrawals = movements.filter((m) => m.type === 'saida_os').length
+  const totalManualWithdrawals = movements.filter((m) => m.type === 'saida_manual').length
 
   const getStatusBadge = (status: 'normal' | 'low' | 'critical') => {
     switch (status) {
@@ -353,6 +372,17 @@ export default function Estoque() {
             </button>
             <button
               type="button"
+              onClick={() => {
+                setManualExitPreselectedItemId(undefined)
+                setIsManualExitModalOpen(true)
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#FFB020] hover:bg-[#FFA000] text-black text-xs font-semibold font-condensed uppercase tracking-wider transition-all shadow-sm font-bold"
+            >
+              <ArrowDownLeft size={15} />
+              Saída Manual
+            </button>
+            <button
+              type="button"
               onClick={() => setIsNewItemModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#E63946] hover:bg-[#F15460] text-white text-xs font-semibold font-condensed uppercase tracking-wider transition-all duration-150 active:scale-95 shadow-sm shadow-[#E63946]/30 min-h-[36px]"
             >
@@ -380,9 +410,9 @@ export default function Estoque() {
           icon={<AlertTriangle size={20} />}
         />
         <StatCard
-          label="Baixas Vinculadas a OS"
-          value={totalOSWithdrawals}
-          caption="Consumos rastreados por ativo"
+          label="Saídas Registradas"
+          value={totalOSWithdrawals + totalManualWithdrawals}
+          caption={`${totalOSWithdrawals} em OS / ${totalManualWithdrawals} manuais`}
           accentColor="amber"
           icon={<ArrowDownRight size={20} />}
         />
@@ -480,7 +510,7 @@ export default function Estoque() {
             )}
           >
             <ArrowDownUp size={15} />
-            <span>2. Movimentações & Baixas por OS ({movements.length})</span>
+            <span>2. Movimentações (OS & Saídas Manuais) ({movements.length})</span>
           </button>
 
           <button
@@ -599,11 +629,22 @@ export default function Estoque() {
                           <button
                             type="button"
                             onClick={() => {
+                              setManualExitPreselectedItemId(item.id)
+                              setIsManualExitModalOpen(true)
+                            }}
+                            title="Registrar Saída Manual"
+                            className="p-1.5 rounded hover:bg-amber-500/15 text-muted-foreground hover:text-amber-500 transition-colors"
+                          >
+                            <ArrowDownLeft size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
                               setEntryItemId(item.id)
                               setIsEntryModalOpen(true)
                             }}
                             title="Lançar Entrada"
-                            className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-[#3DD68C] transition-colors"
+                            className="p-1.5 rounded hover:bg-emerald-500/15 text-muted-foreground hover:text-[#3DD68C] transition-colors"
                           >
                             <ArrowUpRight size={15} />
                           </button>
@@ -633,109 +674,222 @@ export default function Estoque() {
           </div>
         )}
 
-        {/* Conteúdo da Aba 2: HISTÓRICO DE MOVIMENTAÇÕES & CONSUMOS POR OS */}
+        {/* Conteúdo da Aba 2: HISTÓRICO DE MOVIMENTAÇÕES & CONSUMOS (OS E SAÍDAS MANUAIS) */}
         {activeTab === 'movimentacoes' && (
           <div className="p-5 sm:p-6 space-y-4 animate-in fade-in">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-border">
               <div>
                 <h3 className="font-condensed text-base font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
                   <ArrowDownUp size={18} className="text-[#E63946]" />
-                  Livro de Movimentações de Estoque & Baixas por OS
+                  Livro de Movimentações de Estoque & Baixas
                 </h3>
                 <p className="text-xs text-muted-foreground font-sans mt-0.5">
-                  Rastreabilidade total: entradas de compras e baixas automáticas ocorridas nas
-                  Ordens de Serviço
+                  Rastreabilidade total: entradas de reposição, saídas manuais e consumos vinculados
+                  a OS
                 </p>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManualExitPreselectedItemId(undefined)
+                    setIsManualExitModalOpen(true)
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFB020] hover:bg-[#FFA000] text-black text-xs font-condensed font-bold uppercase tracking-wider transition-all shadow-sm"
+                >
+                  <ArrowDownLeft size={14} />
+                  Nova Saída Manual
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsEntryModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3DD68C] hover:bg-[#2fc17b] text-black text-xs font-condensed font-bold uppercase tracking-wider transition-all shadow-sm"
+                >
+                  <ArrowUpRight size={14} />
+                  Nova Entrada
+                </button>
               </div>
             </div>
 
+            {/* Filtros da tabela de movimentações */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+              <div className="relative flex-1 max-w-md">
+                <Search
+                  size={15}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                />
+                <input
+                  type="text"
+                  value={movementSearch}
+                  onChange={(e) => setMovementSearch(e.target.value)}
+                  placeholder="Buscar por item, responsável, motivo ou OS..."
+                  className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-background border border-border text-xs focus:ring-2 focus:ring-[#E63946] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <select
+                  value={movementTypeFilter}
+                  onChange={(e) =>
+                    setMovementTypeFilter(
+                      e.target.value as 'todos' | 'saida_manual' | 'saida_os' | 'entrada',
+                    )
+                  }
+                  className="h-8 px-3 rounded-lg bg-background border border-border text-xs font-condensed uppercase tracking-wider text-foreground"
+                >
+                  <option value="todos">Todos os Tipos de Movimentação</option>
+                  <option value="saida_manual">Apenas Saídas Manuais (Fora de OS)</option>
+                  <option value="saida_os">Apenas Baixas por OS</option>
+                  <option value="entrada">Apenas Entradas de Estoque</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Tabela de Movimentações */}
             <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-muted/60 text-muted-foreground font-condensed uppercase tracking-wider text-[11px] border-b border-border">
                     <th className="p-3">Data / Hora</th>
-                    <th className="p-3">Tipo</th>
+                    <th className="p-3">Tipo de Operação</th>
                     <th className="p-3">Item / Peça</th>
                     <th className="p-3">Quantidade</th>
                     <th className="p-3">Saldo Restante</th>
-                    <th className="p-3">OS Vinculada</th>
-                    <th className="p-3">Ativo Destino</th>
+                    <th className="p-3">Destino / Vínculo</th>
                     <th className="p-3">Responsável</th>
-                    <th className="p-3">Observações</th>
+                    <th className="p-3">Motivo & Observações</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60 font-sans">
-                  {movements.map((mov) => {
-                    const isOSExit = mov.type === 'saida_os'
-                    return (
-                      <tr key={mov.id} className="hover:bg-muted/30 transition-colors">
-                        <td className="p-3 font-mono text-muted-foreground whitespace-nowrap">
-                          {mov.timestamp}
-                        </td>
-                        <td className="p-3 whitespace-nowrap">
-                          {isOSExit ? (
-                            <span className="font-condensed text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-[#E63946]/15 text-[#E63946] border border-[#E63946]/30 inline-flex items-center gap-1">
-                              <ArrowDownRight size={12} />
-                              Saída OS
-                            </span>
-                          ) : (
-                            <span className="font-condensed text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-[#3DD68C]/15 text-[#3DD68C] border border-[#3DD68C]/30 inline-flex items-center gap-1">
-                              <ArrowUpRight size={12} />
-                              Entrada
-                            </span>
+                  {movements
+                    .filter((mov) => {
+                      const matchesType =
+                        movementTypeFilter === 'todos' || mov.type === movementTypeFilter
+                      const q = movementSearch.toLowerCase()
+                      const matchesSearch =
+                        !movementSearch ||
+                        mov.itemCode.toLowerCase().includes(q) ||
+                        mov.itemName.toLowerCase().includes(q) ||
+                        mov.technicianUser.toLowerCase().includes(q) ||
+                        (mov.workOrderCode && mov.workOrderCode.toLowerCase().includes(q)) ||
+                        (mov.reason && mov.reason.toLowerCase().includes(q)) ||
+                        (mov.notes && mov.notes.toLowerCase().includes(q)) ||
+                        (mov.destinationSector && mov.destinationSector.toLowerCase().includes(q))
+
+                      return matchesType && matchesSearch
+                    })
+                    .map((mov) => {
+                      const isOSExit = mov.type === 'saida_os'
+                      const isManualExit = mov.type === 'saida_manual'
+                      const isEntry = mov.type === 'entrada'
+
+                      return (
+                        <tr
+                          key={mov.id}
+                          className={cn(
+                            'hover:bg-muted/30 transition-colors',
+                            isManualExit ? 'bg-amber-500/5' : '',
                           )}
-                        </td>
-                        <td className="p-3">
-                          <strong className="text-foreground font-mono">{mov.itemCode}</strong>
-                          <span className="text-muted-foreground block text-[11px]">
-                            {mov.itemName}
-                          </span>
-                        </td>
-                        <td className="p-3 font-mono font-bold">
-                          <span className={isOSExit ? 'text-[#E63946]' : 'text-[#3DD68C]'}>
-                            {isOSExit ? `-${mov.quantity}` : `+${mov.quantity}`} {mov.unit}
-                          </span>
-                        </td>
-                        <td className="p-3 font-mono font-semibold text-foreground">
-                          {mov.remainingQuantity} {mov.unit}
-                        </td>
-                        <td className="p-3 whitespace-nowrap">
-                          {mov.workOrderCode ? (
-                            <Link
-                              to={`/os/${mov.workOrderId || mov.workOrderCode}`}
-                              className="font-mono text-[#E63946] hover:underline font-bold"
-                            >
-                              {mov.workOrderCode}
-                            </Link>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </td>
-                        <td className="p-3">
-                          {mov.equipmentCode ? (
-                            <div className="flex items-center gap-1 text-[11px]">
-                              <Cpu size={12} className="text-purple-400 shrink-0" />
-                              <strong className="text-foreground">{mov.equipmentCode}</strong>
-                              <span className="text-muted-foreground truncate max-w-[120px]">
-                                {mov.equipmentName}
+                        >
+                          <td className="p-3 font-mono text-muted-foreground whitespace-nowrap">
+                            {mov.timestamp}
+                          </td>
+                          <td className="p-3 whitespace-nowrap">
+                            {isManualExit ? (
+                              <span className="font-condensed text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/40 inline-flex items-center gap-1">
+                                <ArrowDownLeft size={12} />
+                                Saída Manual
                               </span>
+                            ) : isOSExit ? (
+                              <span className="font-condensed text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-[#E63946]/15 text-[#E63946] border border-[#E63946]/30 inline-flex items-center gap-1">
+                                <ArrowDownRight size={12} />
+                                Baixa OS
+                              </span>
+                            ) : (
+                              <span className="font-condensed text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-[#3DD68C]/15 text-[#3DD68C] border border-[#3DD68C]/30 inline-flex items-center gap-1">
+                                <ArrowUpRight size={12} />
+                                Entrada
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3">
+                            <strong className="text-foreground font-mono">{mov.itemCode}</strong>
+                            <span className="text-muted-foreground block text-[11px]">
+                              {mov.itemName}
+                            </span>
+                          </td>
+                          <td className="p-3 font-mono font-bold whitespace-nowrap">
+                            <span
+                              className={
+                                isManualExit
+                                  ? 'text-[#FFB020]'
+                                  : isOSExit
+                                    ? 'text-[#E63946]'
+                                    : 'text-[#3DD68C]'
+                              }
+                            >
+                              {isEntry ? `+${mov.quantity}` : `-${mov.quantity}`} {mov.unit}
+                            </span>
+                          </td>
+                          <td className="p-3 font-mono font-semibold text-foreground whitespace-nowrap">
+                            {mov.remainingQuantity} {mov.unit}
+                          </td>
+                          <td className="p-3">
+                            {isOSExit ? (
+                              <div className="space-y-0.5">
+                                {mov.workOrderCode && (
+                                  <Link
+                                    to={`/chamados-os/${mov.workOrderId || mov.workOrderCode}`}
+                                    className="font-mono text-[#E63946] hover:underline font-bold block"
+                                  >
+                                    {mov.workOrderCode}
+                                  </Link>
+                                )}
+                                {mov.equipmentCode && (
+                                  <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                                    <Cpu size={11} className="text-purple-400 shrink-0" />
+                                    <span>{mov.equipmentCode}</span>
+                                  </div>
+                                )}
+                              </div>
+                            ) : isManualExit ? (
+                              <div className="space-y-0.5">
+                                <span className="font-condensed font-bold uppercase text-[10px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-500 inline-block">
+                                  Fora de OS
+                                </span>
+                                {mov.destinationSector && (
+                                  <span className="text-[11px] text-muted-foreground block flex items-center gap-1">
+                                    <Building2 size={11} className="text-amber-500" />
+                                    {mov.destinationSector}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground text-[11px] font-condensed uppercase">
+                                Almoxarifado
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3 text-muted-foreground">
+                            <strong className="text-foreground text-[11px] block">
+                              {mov.technicianUser}
+                            </strong>
+                            <span className="text-[10px]">{mov.userRole}</span>
+                          </td>
+                          <td className="p-3 text-muted-foreground max-w-sm">
+                            {mov.reason && (
+                              <div className="font-medium text-foreground text-[11px] truncate">
+                                {mov.reason}
+                              </div>
+                            )}
+                            <div className="text-[10px] text-muted-foreground truncate">
+                              {mov.notes || '—'}
                             </div>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </td>
-                        <td className="p-3 text-muted-foreground">
-                          <strong className="text-foreground text-[11px] block">
-                            {mov.technicianUser}
-                          </strong>
-                          <span className="text-[10px]">{mov.userRole}</span>
-                        </td>
-                        <td className="p-3 text-muted-foreground max-w-xs truncate">
-                          {mov.notes || '—'}
-                        </td>
-                      </tr>
-                    )
-                  })}
+                          </td>
+                        </tr>
+                      )
+                    })}
                 </tbody>
               </table>
             </div>
@@ -892,6 +1046,16 @@ export default function Estoque() {
           </div>
         )}
       </div>
+
+      {/* MODAL: SAÍDA MANUAL DE PEÇA (FORA DE OS) */}
+      <ManualStockWithdrawalModal
+        isOpen={isManualExitModalOpen}
+        onClose={() => {
+          setIsManualExitModalOpen(false)
+          setManualExitPreselectedItemId(undefined)
+        }}
+        initialItemId={manualExitPreselectedItemId}
+      />
 
       {/* MODAL 1: ENTRADA DE PEÇA NO ESTOQUE */}
       {isEntryModalOpen && (
