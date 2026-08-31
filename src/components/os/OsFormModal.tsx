@@ -237,7 +237,7 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
   const sectorOptions: SearchableOption[] = sectors.map((s) => ({
     value: s.name,
     label: s.name,
-    sublabel: `Gestor: ${s.manager} • ${s.shift}`,
+    sublabel: s.manager ? `Gestor: ${s.manager}` : undefined,
     badge: s.code,
   }))
 
@@ -261,8 +261,8 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
   const requesterOptions: SearchableOption[] = requesters.map((req) => ({
     value: `${req.name} (${req.role})`,
     label: req.name,
-    sublabel: `${req.role} • Setor ${req.sectorName} • ${req.phone || req.email}`,
-    badge: req.matricula,
+    sublabel: `${req.role} • Setor ${req.sectorName} • ${req.phone || req.email || ''}`,
+    badge: req.code,
   }))
 
   // 6. Service Type Options
@@ -281,10 +281,10 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
     sublabel: `Setor: ${ast.sector} • Local: ${ast.location || '—'} • QR: ${ast.qrCode || `PCM-QR-${ast.code}`}`,
     badge: ast.criticality || 'Média',
     badgeColor:
-      ast.criticality === 'Crítica'
-        ? 'bg-[#E63946]/15 text-[#E63946] border-[#E63946]/30'
-        : ast.criticality === 'Alta'
-          ? 'bg-[#FF5A67]/15 text-[#FF5A67] border-[#FF5A67]/30'
+      ast.criticality === 'Alta'
+        ? 'bg-[#FF5A67]/15 text-[#FF5A67] border-[#FF5A67]/30'
+        : ast.criticality === 'Média'
+          ? 'bg-[#FFB020]/15 text-[#FFB020] border-[#FFB020]/30'
           : 'bg-[#3DD68C]/15 text-[#3DD68C] border-[#3DD68C]/30',
     meta: ast,
   }))
@@ -444,8 +444,8 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
     }
 
     const isThirdParty = type === 'Serviço de Terceiros'
-    const isPreventiva = type === 'Preventiva' || type === 'Preventiva Sistemática'
-    const isPreditiva = type === 'Preditiva' || type === 'Preditiva / Diagnóstico'
+    const isPreventiva = type === 'Preventiva'
+    const isPreditiva = type === 'Preditiva'
     const finalCompany = company === 'outro' ? customCompany.trim() : company
 
     if (isThirdParty) {
@@ -898,10 +898,7 @@ export const OsFormModal: React.FC<OsFormModalProps> = ({
             </div>
 
             {/* Preventiva / Preditiva Specific Fields */}
-            {(type === 'Preventiva' ||
-              type === 'Preventiva Sistemática' ||
-              type === 'Preditiva' ||
-              type === 'Preditiva / Diagnóstico') && (
+            {(type === 'Preventiva' || type === 'Preditiva') && (
               <div className="p-4 rounded-lg bg-[#3DD68C]/5 border border-[#3DD68C]/30 space-y-3.5 animate-in fade-in">
                 <div className="flex items-center justify-between pb-2 border-b border-[#3DD68C]/20">
                   <div className="flex items-center gap-2">

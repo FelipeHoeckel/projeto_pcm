@@ -7,6 +7,7 @@ interface ServiceTypeModalProps {
   onClose: () => void
   onSave: (serviceType: ServiceTypeMaster) => void
   serviceTypeToEdit?: ServiceTypeMaster | null
+  initialName?: string
 }
 
 export const ServiceTypeModal: React.FC<ServiceTypeModalProps> = ({
@@ -14,6 +15,7 @@ export const ServiceTypeModal: React.FC<ServiceTypeModalProps> = ({
   onClose,
   onSave,
   serviceTypeToEdit,
+  initialName = '',
 }) => {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
@@ -36,7 +38,7 @@ export const ServiceTypeModal: React.FC<ServiceTypeModalProps> = ({
       setStatus(serviceTypeToEdit.status)
     } else {
       setCode(`SRV-0${Math.floor(Math.random() * 90 + 10)}`)
-      setName('')
+      setName(initialName || '')
       setCategory('Corretiva')
       setDefaultPriority('Média')
       setEstimatedHours(2.5)
@@ -44,7 +46,7 @@ export const ServiceTypeModal: React.FC<ServiceTypeModalProps> = ({
       setDescription('')
       setStatus('Ativo')
     }
-  }, [serviceTypeToEdit, isOpen])
+  }, [serviceTypeToEdit, initialName, isOpen])
 
   if (!isOpen) return null
 

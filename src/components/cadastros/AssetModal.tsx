@@ -39,6 +39,7 @@ interface AssetModalProps {
   sectorsList: SectorMaster[]
   locationsList: LocationMaster[]
   modelsList: MachineModelMaster[]
+  initialName?: string
 }
 
 export const AssetModal: React.FC<AssetModalProps> = ({
@@ -49,6 +50,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
   sectorsList,
   locationsList,
   modelsList,
+  initialName = '',
 }) => {
   const { toast } = useToast()
   const [activeTab, setActiveTab] = useState<'geral' | 'modelo' | 'tecnico' | 'preventivas'>(
@@ -142,7 +144,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
     } else {
       const randomCode = `ATV-0${Math.floor(Math.random() * 90 + 10)}`
       setCode(randomCode)
-      setName('')
+      setName(initialName || '')
       setCategory('Hidráulica Pesada')
       const firstSec = sectorsList[0]?.id || 'sec-1'
       setSectorId(firstSec)
@@ -175,7 +177,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
       setOperatingHours(0)
       setSchedules([])
     }
-  }, [assetToEdit, isOpen, sectorsList, locationsList, modelsList])
+  }, [assetToEdit, initialName, isOpen, sectorsList, locationsList, modelsList])
 
   // Handle Model Change: Auto-fill machine understanding, maintenance notes, specs and parts!
   const handleModelSelect = (selectedId: string) => {

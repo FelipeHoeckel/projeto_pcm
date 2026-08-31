@@ -8,6 +8,7 @@ interface RequesterModalProps {
   onSave: (requester: RequesterMaster) => void
   requesterToEdit?: RequesterMaster | null
   sectorsList: SectorMaster[]
+  initialName?: string
 }
 
 export const RequesterModal: React.FC<RequesterModalProps> = ({
@@ -16,6 +17,7 @@ export const RequesterModal: React.FC<RequesterModalProps> = ({
   onSave,
   requesterToEdit,
   sectorsList,
+  initialName = '',
 }) => {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
@@ -38,7 +40,7 @@ export const RequesterModal: React.FC<RequesterModalProps> = ({
       setStatus(requesterToEdit.status)
     } else {
       setCode(`REQ-00${Math.floor(Math.random() * 90 + 10)}`)
-      setName('')
+      setName(initialName || '')
       setEmail('')
       setPhone('')
       setSectorId(sectorsList[0]?.id || 'sec-1')
@@ -46,7 +48,7 @@ export const RequesterModal: React.FC<RequesterModalProps> = ({
       setShift('Turno A')
       setStatus('Ativo')
     }
-  }, [requesterToEdit, isOpen, sectorsList])
+  }, [requesterToEdit, initialName, isOpen, sectorsList])
 
   if (!isOpen) return null
 

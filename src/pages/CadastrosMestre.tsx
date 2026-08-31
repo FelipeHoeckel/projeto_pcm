@@ -26,7 +26,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
-import { LabelPrintModal, LabelData } from '@/components/common/IndustrialLabel'
+import { LabelPrintModal, IndustrialLabelData } from '@/components/common/IndustrialLabel'
 import { QrCodeDisplay } from '@/components/common/QrCodeDisplay'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
@@ -145,7 +145,7 @@ export default function CadastrosMestre() {
 
   // Direct Label Print Modal
   const [isLabelPrintOpen, setIsLabelPrintOpen] = useState(false)
-  const [printLabelData, setPrintLabelData] = useState<LabelData | null>(null)
+  const [printLabelData, setPrintLabelData] = useState<IndustrialLabelData | null>(null)
 
   // Subscribe to store updates
   useEffect(() => {
@@ -181,20 +181,18 @@ export default function CadastrosMestre() {
   // Quick direct print for asset
   const handlePrintAssetQr = (asset: Equipment) => {
     const modelObj = models.find((m) => m.id === asset.modelId || m.name === asset.modelName)
-    const label: LabelData = {
-      tag: asset.code,
+    const label: IndustrialLabelData = {
+      code: asset.code,
       name: asset.name,
-      model: asset.modelName || modelObj?.name || 'Dicorpo Industrial',
-      manufacturer: modelObj?.manufacturer || 'Dicorpo Equipamentos',
+      modelName: asset.modelName || modelObj?.name || 'Dicorpo Industrial',
+      modelManufacturer: modelObj?.manufacturer || 'Dicorpo Equipamentos',
       sector: asset.sector,
       location: asset.location || 'Galpão Principal',
-      criticality: asset.criticality || 'Alta',
+      category: asset.category,
       qrCode: asset.qrCode || `PCM-QR-${asset.code}`,
       serialNumber: asset.serialNumber,
       voltage: asset.voltage,
       power: asset.power,
-      year: asset.year,
-      notes: asset.notes,
     }
     setPrintLabelData(label)
     setIsLabelPrintOpen(true)
@@ -690,11 +688,13 @@ export default function CadastrosMestre() {
                   <tr key={sec.id} className="hover:bg-muted/30 transition-colors">
                     <td className="p-3 font-mono font-bold text-[#E63946]">{sec.code}</td>
                     <td className="p-3 font-semibold text-foreground">{sec.name}</td>
-                    <td className="p-3 text-muted-foreground">{sec.manager}</td>
+                    <td className="p-3 text-muted-foreground">{sec.manager || '—'}</td>
                     <td className="p-3 text-center">
-                      <PriorityBadge priority={sec.criticality} />
+                      <span className="text-[10px] font-condensed font-bold uppercase px-2 py-0.5 rounded bg-muted text-foreground border border-border">
+                        {sec.status}
+                      </span>
                     </td>
-                    <td className="p-3 text-muted-foreground">{sec.shift}</td>
+                    <td className="p-3 text-muted-foreground">{sec.description || '—'}</td>
                     <td className="p-3 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button
@@ -1110,7 +1110,10 @@ export default function CadastrosMestre() {
                 </div>
 
                 <div className="text-xs text-muted-foreground font-sans line-clamp-2">
-                  {mod.description}
+                  {mod.maintenanceNotes ||
+                    mod.safetyInstructions ||
+                    mod.machineUnderstanding ||
+                    'Especificações de engenharia e manutenção cadastradas.'}
                 </div>
 
                 <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
@@ -1273,7 +1276,7 @@ export default function CadastrosMestre() {
               <tbody className="divide-y divide-border">
                 {filteredRequesters.map((req) => (
                   <tr key={req.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="p-3 font-mono font-bold text-[#E63946]">{req.matricula}</td>
+                    <td className="p-3 font-mono font-bold text-[#E63946]">{req.code}</td>
                     <td className="p-3 font-semibold text-foreground">{req.name}</td>
                     <td className="p-3 text-muted-foreground">{req.role}</td>
                     <td className="p-3 text-muted-foreground">{req.sectorName}</td>

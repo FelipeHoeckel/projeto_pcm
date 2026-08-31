@@ -17,6 +17,7 @@ interface MachineModelModalProps {
   onClose: () => void
   onSave: (model: MachineModelMaster) => void
   modelToEdit?: MachineModelMaster | null
+  initialName?: string
 }
 
 export const MachineModelModal: React.FC<MachineModelModalProps> = ({
@@ -24,6 +25,7 @@ export const MachineModelModal: React.FC<MachineModelModalProps> = ({
   onClose,
   onSave,
   modelToEdit,
+  initialName = '',
 }) => {
   const [activeTab, setActiveTab] = useState<'geral' | 'tecnico' | 'entendimento' | 'pecas'>(
     'geral',
@@ -78,7 +80,7 @@ export const MachineModelModal: React.FC<MachineModelModalProps> = ({
       setParts(modelToEdit.parts || [])
     } else {
       setCode(`MOD-${Math.floor(Math.random() * 900 + 100)}`)
-      setName('')
+      setName(initialName || '')
       setManufacturer('')
       setCategory('Prensas & Estamparia')
       setYear(2023)
@@ -101,7 +103,7 @@ export const MachineModelModal: React.FC<MachineModelModalProps> = ({
       )
       setParts([])
     }
-  }, [modelToEdit, isOpen])
+  }, [modelToEdit, initialName, isOpen])
 
   if (!isOpen) return null
 

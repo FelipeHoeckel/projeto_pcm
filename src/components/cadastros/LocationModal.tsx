@@ -8,6 +8,7 @@ interface LocationModalProps {
   onSave: (location: LocationMaster) => void
   locationToEdit?: LocationMaster | null
   sectorsList: SectorMaster[]
+  initialName?: string
 }
 
 export const LocationModal: React.FC<LocationModalProps> = ({
@@ -16,6 +17,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({
   onSave,
   locationToEdit,
   sectorsList,
+  initialName = '',
 }) => {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
@@ -34,13 +36,13 @@ export const LocationModal: React.FC<LocationModalProps> = ({
       setStatus(locationToEdit.status)
     } else {
       setCode(`LOC-${Math.floor(Math.random() * 900 + 100)}`)
-      setName('')
+      setName(initialName || '')
       setSectorId(sectorsList[0]?.id || 'sec-1')
       setBuilding('Galpão Principal 02')
       setFloor('Térreo')
       setStatus('Ativo')
     }
-  }, [locationToEdit, isOpen, sectorsList])
+  }, [locationToEdit, initialName, isOpen, sectorsList])
 
   if (!isOpen) return null
 

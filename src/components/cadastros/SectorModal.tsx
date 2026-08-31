@@ -8,6 +8,7 @@ interface SectorModalProps {
   onClose: () => void
   onSave: (sector: SectorMaster) => void
   sectorToEdit?: SectorMaster | null
+  initialName?: string
 }
 
 export const SectorModal: React.FC<SectorModalProps> = ({
@@ -15,6 +16,7 @@ export const SectorModal: React.FC<SectorModalProps> = ({
   onClose,
   onSave,
   sectorToEdit,
+  initialName = '',
 }) => {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
@@ -33,13 +35,13 @@ export const SectorModal: React.FC<SectorModalProps> = ({
       setStatus(sectorToEdit.status)
     } else {
       setCode(`SET-0${Math.floor(Math.random() * 90 + 10)}`)
-      setName('')
+      setName(initialName || '')
       setDescription('')
       setManager('')
       setColor('#E63946')
       setStatus('Ativo')
     }
-  }, [sectorToEdit, isOpen])
+  }, [sectorToEdit, initialName, isOpen])
 
   if (!isOpen) return null
 
