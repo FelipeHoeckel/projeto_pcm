@@ -91,12 +91,12 @@ export default {
             border: '#5E6678',
           },
           sidebar: {
-            bg: '#131519',
-            card: '#171A1F',
-            hover: '#1D2128',
-            border: '#2E3540',
-            text: '#EBEDF0',
-            muted: '#8A92A0',
+            bg: '#484f5e',
+            card: '#3B424F',
+            hover: '#3B424F',
+            border: '#5E6678',
+            text: '#F1F4F8',
+            muted: '#CBD2DC',
           },
           graphite: {
             base: '#484f5e',

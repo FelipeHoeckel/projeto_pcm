@@ -30,7 +30,7 @@ export const SystemStatusCard: React.FC<SystemStatusCardProps> = ({
   return (
     <div
       className={cn(
-        'p-3 rounded-lg bg-[#171A1F]/90 dark:bg-[#171A1F] border border-[#2E3540] text-xs flex flex-col gap-1.5',
+        'p-3 rounded-lg bg-[#3B424F] border border-[#5E6678]/70 text-xs flex flex-col gap-1.5 shadow-sm',
         className,
       )}
     >
@@ -39,17 +39,17 @@ export const SystemStatusCard: React.FC<SystemStatusCardProps> = ({
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#3DD68C] opacity-75" />
           <span className="relative inline-flex rounded-full h-2 w-2 bg-[#3DD68C]" />
         </span>
-        <span className="font-condensed font-semibold text-[#EBEDF0] tracking-wide uppercase text-[11px]">
+        <span className="font-condensed font-semibold text-[#F1F4F8] tracking-wide uppercase text-[11px]">
           Sistema operacional
         </span>
       </div>
 
-      <div className="flex items-center justify-between text-[10px] text-[#8A92A0] font-mono pt-1 border-t border-[#2E3540]/60">
+      <div className="flex items-center justify-between text-[10px] text-[#CBD2DC] font-mono pt-1 border-t border-[#5E6678]/50">
         <span>v0.1.0 — Identidade</span>
-        <span className="text-[#3DD68C]">OK</span>
+        <span className="text-[#3DD68C] font-semibold">OK</span>
       </div>
 
-      <div className="text-[10px] text-[#8A92A0] font-sans flex items-center justify-between">
+      <div className="text-[10px] text-[#CBD2DC] font-sans flex items-center justify-between">
         <span>{isDark ? 'Modo escuro ativo' : 'Modo claro ativo'}</span>
         <span className="font-mono text-[#E63946] font-semibold">PCM</span>
       </div>

@@ -674,9 +674,9 @@ export default function Administracao() {
                 </p>
                 <div className="flex items-center gap-2 pt-2 border-t border-border/40 text-[10px] font-mono text-muted-foreground">
                   <span className="w-3 h-3 rounded bg-[#484f5e] border border-[#5E6678]" />
-                  <span>#484f5e Base Escuro</span>
-                  <span className="w-3 h-3 rounded bg-[#131519] border border-[#2E3540]" />
-                  <span>#131519 Sidebar</span>
+                  <span>#484f5e Base / Sidebar</span>
+                  <span className="w-3 h-3 rounded bg-[#3B424F] border border-[#5E6678]" />
+                  <span>#3B424F Cards</span>
                   <span className="w-3 h-3 rounded bg-[#E63946]" />
                   <span>#E63946 Vermelho</span>
                 </div>

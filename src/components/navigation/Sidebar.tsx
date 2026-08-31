@@ -129,13 +129,13 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   return (
     <aside
       className={cn(
-        'hidden lg:flex flex-col h-screen sticky top-0 bg-[#131519] text-[#EBEDF0] border-r border-[#2E3540] z-30 select-none transition-all duration-250 ease-in-out',
+        'hidden lg:flex flex-col h-screen sticky top-0 bg-[#484f5e] text-[#F1F4F8] border-r border-[#5E6678]/60 z-30 select-none transition-all duration-250 ease-in-out shadow-sm',
         collapsed ? 'w-[78px] min-w-[78px]' : 'w-[264px] min-w-[264px]',
       )}
       aria-label="Menu Principal Desktop"
     >
       {/* Brand Top */}
-      <div className="p-4 border-b border-[#2E3540]/80 flex items-center justify-between">
+      <div className="p-4 border-b border-[#5E6678]/50 flex items-center justify-between">
         <NavLink
           to="/"
           className="inline-block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63946] rounded-lg"
@@ -149,7 +149,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             type="button"
             onClick={onToggleCollapse}
             aria-label={collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
-            className="w-7 h-7 rounded-md border border-[#2E3540] hover:border-[#E63946]/50 hover:bg-[#1D2128] text-[#8A92A0] hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63946]"
+            className="w-7 h-7 rounded-md border border-[#5E6678] hover:border-[#E63946] hover:bg-[#3B424F] text-[#CBD2DC] hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E63946]"
           >
             {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
           </button>
@@ -159,9 +159,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       {/* Navigation Section */}
       <div className="flex-1 py-3 px-2.5 overflow-y-auto space-y-1 scrollbar-thin">
         {!collapsed && (
-          <div className="px-3 pb-2 pt-1 flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-[0.1em] text-[#8A92A0]">
+          <div className="px-3 pb-2 pt-1 flex items-center justify-between text-[11px] font-condensed font-bold uppercase tracking-[0.1em] text-[#CBD2DC]/85">
             <span>MÓDULOS PCM</span>
-            <span className="text-[10px] font-mono text-[#E63946]">8 MÓDULOS</span>
+            <span className="text-[10px] font-mono text-[#F87171] font-bold">8 MÓDULOS</span>
           </div>
         )}
 
@@ -181,11 +181,11 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                       end={item.path === '/'}
                       className={cn(
                         'relative flex items-center justify-center w-full h-11 rounded-lg transition-all duration-150 group outline-none min-h-[44px]',
-                        'hover:bg-[#E63946]/10 hover:text-white',
+                        'hover:bg-[#3B424F] hover:text-white',
                         'focus-visible:ring-2 focus-visible:ring-[#E63946]',
                         isPathActive
-                          ? 'bg-[#E63946]/20 text-white font-semibold shadow-sm'
-                          : 'text-[#8A92A0]',
+                          ? 'bg-[#3B424F] text-white font-semibold shadow-inner'
+                          : 'text-[#DDE3EA]',
                       )}
                     >
                       {isPathActive && (
@@ -195,7 +195,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                         size={19}
                         className={cn(
                           'transition-colors duration-150',
-                          isPathActive ? 'text-[#E63946]' : 'group-hover:text-[#E63946]',
+                          isPathActive ? 'text-[#E63946]' : 'group-hover:text-white',
                         )}
                       />
                       {item.badge !== null && item.badge !== undefined && (
@@ -207,11 +207,11 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                   </TooltipTrigger>
                   <TooltipContent
                     side="right"
-                    className="bg-[#1D2128] text-[#EBEDF0] border-[#2E3540] font-medium text-xs z-50"
+                    className="bg-[#3B424F] text-[#F1F4F8] border-[#5E6678] font-medium text-xs z-50 shadow-lg"
                   >
                     <div className="font-semibold">{item.label}</div>
                     {item.description && (
-                      <div className="text-[11px] text-[#8A92A0]">{item.description}</div>
+                      <div className="text-[11px] text-[#CBD2DC]">{item.description}</div>
                     )}
                   </TooltipContent>
                 </Tooltip>
@@ -225,11 +225,11 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                 end={item.path === '/'}
                 className={cn(
                   'relative flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-180 group outline-none min-h-[40px]',
-                  'hover:bg-[#E63946]/10 hover:text-white',
+                  'hover:bg-[#3B424F] hover:text-white',
                   'focus-visible:ring-2 focus-visible:ring-[#E63946]',
                   isPathActive
-                    ? 'bg-[#E63946]/15 text-white font-semibold shadow-sm'
-                    : 'text-[#B7BEC8]',
+                    ? 'bg-[#3B424F] text-white font-semibold shadow-inner'
+                    : 'text-[#E2E8F0]',
                 )}
               >
                 {/* Active Left Indicator Bar 3px */}
@@ -242,14 +242,14 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                     size={18}
                     className={cn(
                       'transition-colors duration-150 flex-shrink-0',
-                      isPathActive ? 'text-[#E63946]' : 'text-[#8A92A0] group-hover:text-[#E63946]',
+                      isPathActive ? 'text-[#E63946]' : 'text-[#CBD2DC] group-hover:text-white',
                     )}
                   />
                   <span className="font-sans text-sm tracking-wide truncate">{item.label}</span>
                 </div>
 
                 {item.badge !== null && item.badge !== undefined && (
-                  <span className="font-condensed text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#E63946] text-white flex-shrink-0">
+                  <span className="font-condensed text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#E63946] text-white flex-shrink-0 shadow-sm">
                     {item.badge}
                   </span>
                 )}
@@ -260,7 +260,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       </div>
 
       {/* Sidebar Footer System Status */}
-      <div className="p-3 border-t border-[#2E3540]/80">
+      <div className="p-3 border-t border-[#5E6678]/50">
         <SystemStatusCard collapsed={collapsed} />
       </div>
     </aside>
@@ -273,11 +273,11 @@ export const TabletRail: React.FC = () => {
 
   return (
     <aside
-      className="hidden md:flex lg:hidden flex-col w-[76px] min-w-[76px] h-screen sticky top-0 bg-[#131519] text-[#EBEDF0] border-r border-[#2E3540] z-30 select-none items-center"
+      className="hidden md:flex lg:hidden flex-col w-[76px] min-w-[76px] h-screen sticky top-0 bg-[#484f5e] text-[#F1F4F8] border-r border-[#5E6678]/60 z-30 select-none items-center shadow-sm"
       aria-label="Menu Tablet"
     >
       {/* Brand Top */}
-      <div className="p-4 border-b border-[#2E3540]/80 w-full flex justify-center">
+      <div className="p-4 border-b border-[#5E6678]/50 w-full flex justify-center">
         <NavLink
           to="/"
           aria-label="Ir para o início"
@@ -304,9 +304,9 @@ export const TabletRail: React.FC = () => {
                   aria-label={item.label}
                   className={cn(
                     'relative flex items-center justify-center w-11 h-11 rounded-lg transition-all duration-180 group outline-none min-h-[44px]',
-                    'hover:bg-[#E63946]/10 hover:text-white',
+                    'hover:bg-[#3B424F] hover:text-white',
                     'focus-visible:ring-2 focus-visible:ring-[#E63946]',
-                    isPathActive ? 'bg-[#E63946]/20 text-white shadow-sm' : 'text-[#8A92A0]',
+                    isPathActive ? 'bg-[#3B424F] text-white shadow-inner' : 'text-[#DDE3EA]',
                   )}
                 >
                   {isPathActive && (
@@ -316,7 +316,7 @@ export const TabletRail: React.FC = () => {
                     size={19}
                     className={cn(
                       'transition-colors duration-150',
-                      isPathActive ? 'text-[#E63946]' : 'group-hover:text-[#E63946]',
+                      isPathActive ? 'text-[#E63946]' : 'group-hover:text-white',
                     )}
                   />
                   {item.badge !== null && item.badge !== undefined && (
@@ -328,7 +328,7 @@ export const TabletRail: React.FC = () => {
               </TooltipTrigger>
               <TooltipContent
                 side="right"
-                className="bg-[#1D2128] text-[#EBEDF0] border-[#2E3540] font-medium text-xs z-50"
+                className="bg-[#3B424F] text-[#F1F4F8] border-[#5E6678] font-medium text-xs z-50 shadow-lg"
               >
                 <div className="font-semibold">{item.label}</div>
                 {item.badge ? ` (${item.badge})` : ''}
@@ -339,7 +339,7 @@ export const TabletRail: React.FC = () => {
       </nav>
 
       {/* Rail Footer */}
-      <div className="p-2.5 border-t border-[#2E3540]/80 w-full flex justify-center">
+      <div className="p-2.5 border-t border-[#5E6678]/50 w-full flex justify-center">
         <SystemStatusCard collapsed={true} />
       </div>
     </aside>
@@ -368,7 +368,7 @@ export const MobileBottomNav: React.FC = () => {
   return (
     <>
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#171A1F] text-[#EBEDF0] border-t border-[#2E3540] z-40 px-1 flex items-center justify-around select-none shadow-2xl safe-area-pb"
+        className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#484f5e] text-[#F1F4F8] border-t border-[#5E6678]/60 z-40 px-1 flex items-center justify-around select-none shadow-2xl safe-area-pb"
         aria-label="Navegação Inferior Mobile"
       >
         {primaryItems.map((item) => {
@@ -384,7 +384,7 @@ export const MobileBottomNav: React.FC = () => {
               end={item.path === '/'}
               className={cn(
                 'relative flex flex-col items-center justify-center flex-1 h-full py-1 text-xs transition-colors duration-150 group outline-none min-h-[48px] touch-manipulation',
-                isActive ? 'text-[#E63946] font-semibold' : 'text-[#8A92A0] hover:text-[#EBEDF0]',
+                isActive ? 'text-[#E63946] font-semibold' : 'text-[#DDE3EA] hover:text-white',
               )}
             >
               {/* Top 3px Active Indicator */}
@@ -400,7 +400,7 @@ export const MobileBottomNav: React.FC = () => {
                   </span>
                 )}
               </div>
-              <span className="text-[10px] tracking-tight truncate max-w-[64px] font-condensed uppercase">
+              <span className="text-[10px] tracking-tight truncate max-w-[64px] font-condensed uppercase font-semibold">
                 {item.shortLabel}
               </span>
             </NavLink>
@@ -415,7 +415,7 @@ export const MobileBottomNav: React.FC = () => {
             'relative flex flex-col items-center justify-center flex-1 h-full py-1 text-xs transition-colors duration-150 outline-none min-h-[48px] touch-manipulation',
             isMoreActive || moreOpen
               ? 'text-[#E63946] font-semibold'
-              : 'text-[#8A92A0] hover:text-[#EBEDF0]',
+              : 'text-[#DDE3EA] hover:text-white',
           )}
           aria-label="Abrir menu de outros módulos"
           aria-expanded={moreOpen}
@@ -426,7 +426,9 @@ export const MobileBottomNav: React.FC = () => {
           <div className="relative mb-0.5">
             <Settings2 size={20} className={isMoreActive ? 'text-[#E63946]' : 'text-current'} />
           </div>
-          <span className="text-[10px] tracking-tight font-condensed uppercase">Mais</span>
+          <span className="text-[10px] tracking-tight font-condensed uppercase font-semibold">
+            Mais
+          </span>
         </button>
       </nav>
 
@@ -441,18 +443,18 @@ export const MobileBottomNav: React.FC = () => {
           />
 
           {/* Drawer Content */}
-          <div className="relative bg-[#171A1F] border-t border-[#2E3540] text-[#EBEDF0] rounded-t-2xl p-5 pb-8 shadow-2xl z-10 animate-pcm-sheet max-h-[85vh] overflow-y-auto">
+          <div className="relative bg-[#484f5e] border-t border-[#5E6678] text-[#F1F4F8] rounded-t-2xl p-5 pb-8 shadow-2xl z-10 animate-pcm-sheet max-h-[85vh] overflow-y-auto">
             {/* Grab bar */}
-            <div className="w-12 h-1 bg-[#2E3540] rounded-full mx-auto mb-4" />
+            <div className="w-12 h-1 bg-[#5E6678] rounded-full mx-auto mb-4" />
 
-            <div className="flex items-center justify-between pb-3 border-b border-[#2E3540]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#5E6678]">
               <div className="flex items-center gap-2">
                 <BrandMark size="sm" />
               </div>
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#8A92A0] hover:text-white hover:bg-[#2E3540]/50"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#CBD2DC] hover:text-white hover:bg-[#3B424F]"
                 aria-label="Fechar menu"
               >
                 <X size={18} />
@@ -460,9 +462,9 @@ export const MobileBottomNav: React.FC = () => {
             </div>
 
             <div className="py-3 space-y-1">
-              <div className="text-[10px] font-condensed font-bold uppercase tracking-wider text-[#8A92A0] px-2 mb-1 flex items-center justify-between">
+              <div className="text-[10px] font-condensed font-bold uppercase tracking-wider text-[#CBD2DC] px-2 mb-1 flex items-center justify-between">
                 <span>OUTROS MÓDULOS DA PLATAFORMA</span>
-                <span className="text-[#E63946]">3 MÓDULOS</span>
+                <span className="text-[#F87171] font-bold">3 MÓDULOS</span>
               </div>
 
               {moreItems.map((item) => {
@@ -479,16 +481,16 @@ export const MobileBottomNav: React.FC = () => {
                     className={cn(
                       'flex items-center justify-between px-3.5 py-3 rounded-lg text-sm transition-colors min-h-[46px] touch-manipulation',
                       isActive
-                        ? 'bg-[#E63946]/15 text-white font-semibold'
-                        : 'text-[#B7BEC8] hover:bg-[#1D2128]',
+                        ? 'bg-[#3B424F] text-white font-semibold'
+                        : 'text-[#E2E8F0] hover:bg-[#3B424F]/70',
                     )}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <Icon size={20} className={isActive ? 'text-[#E63946]' : 'text-[#8A92A0]'} />
+                      <Icon size={20} className={isActive ? 'text-[#E63946]' : 'text-[#CBD2DC]'} />
                       <div className="flex flex-col">
-                        <span className="font-medium text-foreground text-sm">{item.label}</span>
+                        <span className="font-medium text-white text-sm">{item.label}</span>
                         {item.description && (
-                          <span className="text-[11px] text-[#8A92A0] truncate">
+                          <span className="text-[11px] text-[#CBD2DC] truncate">
                             {item.description}
                           </span>
                         )}
@@ -499,15 +501,15 @@ export const MobileBottomNav: React.FC = () => {
                         {item.badge}
                       </span>
                     ) : (
-                      <ChevronRight size={16} className="text-[#8A92A0]" />
+                      <ChevronRight size={16} className="text-[#CBD2DC]" />
                     )}
                   </NavLink>
                 )
               })}
             </div>
 
-            <div className="pt-3 border-t border-[#2E3540] space-y-3">
-              <div className="text-[10px] font-condensed font-bold uppercase tracking-wider text-[#8A92A0] px-2">
+            <div className="pt-3 border-t border-[#5E6678] space-y-3">
+              <div className="text-[10px] font-condensed font-bold uppercase tracking-wider text-[#CBD2DC] px-2">
                 PREFERÊNCIA DE TEMA
               </div>
               <ThemeToggle variant="labeled" />
