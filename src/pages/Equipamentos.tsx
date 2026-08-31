@@ -54,6 +54,14 @@ import { MachineModelModal } from '@/components/cadastros/MachineModelModal'
 import { QrCodeDisplay } from '@/components/common/QrCodeDisplay'
 import { ExportPdfButton } from '@/components/relatorios/ExportPdfButton'
 import { exportReportToPdf, getEquipmentReportData } from '@/data/relatoriosService'
+import { ImportExcelModal } from '@/components/common/ImportExcelModal'
+import {
+  EQUIPMENT_IMPORT_SCHEMA,
+  MACHINE_MODEL_IMPORT_SCHEMA,
+  EquipmentImportRow,
+  MachineModelImportRow,
+} from '@/lib/excelImporter'
+import { masterDataStore } from '@/data/masterDataStore'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -100,6 +108,10 @@ export default function Equipamentos() {
   // Machine Model Modal state
   const [isModelModalOpen, setIsModelModalOpen] = useState(false)
   const [modelToEdit, setModelToEdit] = useState<MachineModelMaster | null>(null)
+
+  // Import Excel Modals
+  const [isImportAssetModalOpen, setIsImportAssetModalOpen] = useState(false)
+  const [isImportModelModalOpen, setIsImportModelModalOpen] = useState(false)
 
   // Schedule Drawer/Modal state
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false)
@@ -407,6 +419,26 @@ export default function Equipamentos() {
         badgeText={`${equipmentList.length} Ativos Monitorados`}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setIsImportAssetModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-secondary hover:bg-muted text-foreground border border-border text-xs font-semibold font-condensed uppercase tracking-wider transition-all min-h-[36px]"
+                title="Importar ativos/máquinas em lote via Excel (.xlsx)"
+              >
+                <FileText size={14} className="text-[#3DD68C]" />
+                Importar Ativos (.xlsx)
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsImportModelModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-secondary hover:bg-muted text-foreground border border-border text-xs font-semibold font-condensed uppercase tracking-wider transition-all min-h-[36px]"
+                title="Importar modelos de máquinas em lote via Excel (.xlsx)"
+              >
+                <FileText size={14} className="text-[#9D4EDD]" />
+                Importar Modelos (.xlsx)
+              </button>
+            </div>
             <ExportPdfButton
               variant="outline"
               label="Exportar Relatório PDF"
@@ -1454,6 +1486,44 @@ export default function Equipamentos() {
         onClose={() => setIsModelModalOpen(false)}
         onSave={handleSaveModel}
         modelToEdit={modelToEdit}
+      />
+
+      {/* MODAL: IMPORTAR ATIVOS VIA EXCEL */}
+      <ImportExcelModal
+        isOpen={isImportAssetModalOpen}
+        onClose={() => setIsImportAssetModalOpen(false)}
+        schema={EQUIPMENT_IMPORT_SCHEMA}
+        onConfirmImport={async (validRows) => {
+          // Persistir no MasterDataStore e no estado local de Equipamentos
+          masterDataStore.importAssets(validRows as EquipmentImportRow[])
+          const updatedAssets = masterDataStore.getAssets()
+          setEquipmentList(updatedAssets)
+          if (!selectedEquipment && updatedAssets.length > 0) {
+            setSelectedEquipment(updatedAssets[0])
+          }
+          return {
+            success: true,
+            message: `${validRows.length} ativos fabris importados com sucesso!`,
+          }
+        }}
+        customSuccessMessage="Ativos importados e disponibilizados no mapa do chão de fábrica!"
+      />
+
+      {/* MODAL: IMPORTAR MODELOS DE MÁQUINAS VIA EXCEL */}
+      <ImportExcelModal
+        isOpen={isImportModelModalOpen}
+        onClose={() => setIsImportModelModalOpen(false)}
+        schema={MACHINE_MODEL_IMPORT_SCHEMA}
+        onConfirmImport={async (validRows) => {
+          masterDataStore.importModels(validRows as MachineModelImportRow[])
+          const updatedModels = masterDataStore.getModels()
+          setModelsList(updatedModels)
+          return {
+            success: true,
+            message: `${validRows.length} modelos de engenharia cadastrados com sucesso!`,
+          }
+        }}
+        customSuccessMessage="Modelos de máquinas integrados à biblioteca de engenharia e ativos!"
       />
 
       {/* MODAL 3: Cadastro de Rotina Preventiva / Preditiva */}

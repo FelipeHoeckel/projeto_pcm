@@ -39,6 +39,8 @@ import {
 } from '@/data/estoqueStore'
 import { StockItem, MOCK_WORK_ORDERS } from '@/data/mockData'
 import { ManualStockWithdrawalModal } from '@/components/cadastros/ManualStockWithdrawalModal'
+import { ImportExcelModal } from '@/components/common/ImportExcelModal'
+import { STOCK_IMPORT_SCHEMA, StockImportRow } from '@/lib/excelImporter'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -69,6 +71,7 @@ export default function Estoque() {
   >(undefined)
   const [isNewItemModalOpen, setIsNewItemModalOpen] = useState(false)
   const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false)
+  const [isImportExcelOpen, setIsImportExcelOpen] = useState(false)
 
   // Filtros da tabela de itens
   const [searchQuery, setSearchQuery] = useState('')
@@ -277,6 +280,15 @@ export default function Estoque() {
         badgeText={`${belowMinItems.length} Alertas de Saldo Mínimo`}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setIsImportExcelOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-secondary hover:bg-muted text-foreground border border-border text-xs font-semibold font-condensed uppercase tracking-wider transition-all shadow-sm"
+              title="Importar peças em lote via planilha Excel .xlsx"
+            >
+              <FileText size={14} className="text-[#3DD68C]" />
+              Importar Excel (.xlsx)
+            </button>
             <ExportPdfButton
               variant="outline"
               label="Exportar PDF do Estoque"
@@ -1046,6 +1058,21 @@ export default function Estoque() {
           </div>
         )}
       </div>
+
+      {/* MODAL: IMPORTAÇÃO DE PEÇAS VIA EXCEL */}
+      <ImportExcelModal
+        isOpen={isImportExcelOpen}
+        onClose={() => setIsImportExcelOpen(false)}
+        schema={STOCK_IMPORT_SCHEMA}
+        onConfirmImport={async (validRows) => {
+          const result = stockStore.importStockItems(validRows as StockImportRow[])
+          return {
+            success: true,
+            message: `${result.importedCount} novas peças cadastradas e ${result.updatedCount} atualizadas com sucesso!`,
+          }
+        }}
+        customSuccessMessage="Peças importadas e incorporadas ao catálogo de sobressalentes com sucesso!"
+      />
 
       {/* MODAL: SAÍDA MANUAL DE PEÇA (FORA DE OS) */}
       <ManualStockWithdrawalModal

@@ -59,11 +59,21 @@ import { LocationModal } from '@/components/cadastros/LocationModal'
 import { RequesterModal } from '@/components/cadastros/RequesterModal'
 import { RequesterStatusBadge } from '@/components/common/RequesterStatusBadge'
 import { sendRequesterInvitationEmail } from '@/data/emailService'
-import { Mail, Send, RotateCw, UserCheck, Shield } from 'lucide-react'
+import { Mail, Send, RotateCw, UserCheck, Shield, FileText } from 'lucide-react'
 import { ServiceTypeModal } from '@/components/cadastros/ServiceTypeModal'
 import { MachineModelModal } from '@/components/cadastros/MachineModelModal'
 import { AssetModal } from '@/components/cadastros/AssetModal'
 import { PartModal } from '@/components/cadastros/PartModal'
+import { ImportExcelModal } from '@/components/common/ImportExcelModal'
+import {
+  EQUIPMENT_IMPORT_SCHEMA,
+  MACHINE_MODEL_IMPORT_SCHEMA,
+  STOCK_IMPORT_SCHEMA,
+  EquipmentImportRow,
+  MachineModelImportRow,
+  StockImportRow,
+} from '@/lib/excelImporter'
+import { stockStore } from '@/data/estoqueStore'
 import { FailureCategoryModal } from '@/components/cadastros/FailureCategoryModal'
 import { MaintenanceTypeModal } from '@/components/cadastros/MaintenanceTypeModal'
 import { PlanningModal } from '@/components/cadastros/PlanningModal'
@@ -155,6 +165,11 @@ export default function CadastrosMestre() {
   // Direct Label Print Modal
   const [isLabelPrintOpen, setIsLabelPrintOpen] = useState(false)
   const [printLabelData, setPrintLabelData] = useState<IndustrialLabelData | null>(null)
+
+  // Modais de Importação Excel nos Cadastros Mestres
+  const [isImportAssetModalOpen, setIsImportAssetModalOpen] = useState(false)
+  const [isImportModelModalOpen, setIsImportModelModalOpen] = useState(false)
+  const [isImportPartModalOpen, setIsImportPartModalOpen] = useState(false)
 
   // Subscribe to store updates
   useEffect(() => {
@@ -1167,13 +1182,21 @@ export default function CadastrosMestre() {
                   industrial
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setIsImportAssetModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-secondary hover:bg-muted text-foreground border border-border text-xs font-condensed font-bold uppercase tracking-wider shadow-sm"
+                >
+                  <FileText size={13} className="text-[#3DD68C]" />
+                  Importar Ativos (.xlsx)
+                </button>
                 <button
                   type="button"
                   onClick={() => navigate('/equipamentos')}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-secondary hover:bg-muted text-secondary-foreground border border-border text-xs font-condensed font-bold uppercase tracking-wider"
                 >
-                  Abrir Painel Técnico de Equipamentos <ExternalLink size={13} />
+                  Painel Técnico <ExternalLink size={13} />
                 </button>
                 <button
                   type="button"
@@ -1301,67 +1324,85 @@ export default function CadastrosMestre() {
             TAB 6: MODELOS DE MÁQUINAS
            ========================================================================= */}
         {activeTab === 'modelos' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-in fade-in">
-            {filteredModels.map((mod) => (
-              <div
-                key={mod.id}
-                className="bg-card border border-border rounded-xl p-4 space-y-3 hover:border-purple-500/50 transition-all shadow-sm"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-lg bg-purple-500/15 text-purple-400 border border-purple-500/30 flex items-center justify-center font-bold">
-                      <Cpu size={18} />
-                    </div>
-                    <div>
-                      <h4 className="font-condensed text-base font-bold uppercase tracking-wide text-foreground">
-                        {mod.name}
-                      </h4>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
-                        <span>{mod.code}</span>
-                        <span>•</span>
-                        <span>{mod.manufacturer}</span>
+          <div className="space-y-4 animate-in fade-in">
+            <div className="flex items-center justify-between bg-card border border-border p-3 rounded-xl">
+              <div className="text-xs text-muted-foreground font-sans">
+                Biblioteca com especificações de engenharia e procedimentos técnicos.
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsImportModelModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary hover:bg-muted text-foreground border border-border text-xs font-condensed font-bold uppercase tracking-wider"
+                >
+                  <FileText size={13} className="text-[#9D4EDD]" />
+                  Importar Modelos (.xlsx)
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredModels.map((mod) => (
+                <div
+                  key={mod.id}
+                  className="bg-card border border-border rounded-xl p-4 space-y-3 hover:border-purple-500/50 transition-all shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-lg bg-purple-500/15 text-purple-400 border border-purple-500/30 flex items-center justify-center font-bold">
+                        <Cpu size={18} />
+                      </div>
+                      <div>
+                        <h4 className="font-condensed text-base font-bold uppercase tracking-wide text-foreground">
+                          {mod.name}
+                        </h4>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
+                          <span>{mod.code}</span>
+                          <span>•</span>
+                          <span>{mod.manufacturer}</span>
+                        </div>
                       </div>
                     </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModelToEdit(mod)
+                          setModelModalOpen(true)
+                        }}
+                        className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded"
+                      >
+                        <Edit size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteModel(mod.id)}
+                        className="p-1.5 text-muted-foreground hover:text-[#E63946] hover:bg-muted rounded"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setModelToEdit(mod)
-                        setModelModalOpen(true)
-                      }}
-                      className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded"
-                    >
-                      <Edit size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteModel(mod.id)}
-                      className="p-1.5 text-muted-foreground hover:text-[#E63946] hover:bg-muted rounded"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                  <div className="text-xs text-muted-foreground font-sans line-clamp-2">
+                    {mod.maintenanceNotes ||
+                      mod.safetyInstructions ||
+                      mod.machineUnderstanding ||
+                      'Especificações de engenharia e manutenção cadastradas.'}
+                  </div>
+
+                  <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground font-mono">
+                      {mod.parts?.length || 0} Peças homologadas
+                    </span>
+                    <span className="font-condensed font-bold uppercase text-[11px] text-purple-400">
+                      {mod.category}
+                    </span>
                   </div>
                 </div>
-
-                <div className="text-xs text-muted-foreground font-sans line-clamp-2">
-                  {mod.maintenanceNotes ||
-                    mod.safetyInstructions ||
-                    mod.machineUnderstanding ||
-                    'Especificações de engenharia e manutenção cadastradas.'}
-                </div>
-
-                <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground font-mono">
-                    {mod.parts?.length || 0} Peças homologadas
-                  </span>
-                  <span className="font-condensed font-bold uppercase text-[11px] text-purple-400">
-                    {mod.category}
-                  </span>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
 
@@ -1369,71 +1410,89 @@ export default function CadastrosMestre() {
             TAB 7: PEÇAS E SOBRESSALENTES
            ========================================================================= */}
         {activeTab === 'pecas' && (
-          <div className="overflow-x-auto bg-card border border-border rounded-xl">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-muted/40 font-condensed uppercase text-muted-foreground text-[11px] border-b border-border">
-                <tr>
-                  <th className="p-3">Código</th>
-                  <th className="p-3">Descrição da Peça</th>
-                  <th className="p-3">Categoria</th>
-                  <th className="p-3 font-mono">Saldo Físico</th>
-                  <th className="p-3 font-mono">Saldo Mínimo</th>
-                  <th className="p-3">Localização</th>
-                  <th className="p-3 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredParts.map((part) => (
-                  <tr key={part.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="p-3 font-mono font-bold text-foreground">
-                      <span className="px-2 py-0.5 rounded bg-muted text-foreground">
-                        {part.code}
-                      </span>
-                    </td>
-                    <td className="p-3 font-semibold text-foreground">{part.name}</td>
-                    <td className="p-3 text-muted-foreground">{part.category}</td>
-                    <td className="p-3 font-mono font-bold">
-                      <span
-                        className={
-                          part.quantity <= part.minQuantity
-                            ? 'text-[#E63946] underline decoration-dotted'
-                            : 'text-foreground'
-                        }
-                      >
-                        {part.quantity} {part.unit}
-                      </span>
-                    </td>
-                    <td className="p-3 font-mono text-muted-foreground">
-                      {part.minQuantity} {part.unit}
-                    </td>
-                    <td className="p-3 text-muted-foreground">{part.location}</td>
-                    <td className="p-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPartToEdit(part)
-                            setPartModalOpen(true)
-                          }}
-                          className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded"
-                          title="Editar"
-                        >
-                          <Edit size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeletePart(part.id)}
-                          className="p-1.5 text-muted-foreground hover:text-[#E63946] hover:bg-muted rounded"
-                          title="Excluir"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
+          <div className="space-y-4 animate-in fade-in">
+            <div className="flex items-center justify-between bg-card border border-border p-3 rounded-xl">
+              <div className="text-xs text-muted-foreground font-sans">
+                Catálogo mestre de peças, saldos e endereçamento físico no almoxarifado.
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsImportPartModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary hover:bg-muted text-foreground border border-border text-xs font-condensed font-bold uppercase tracking-wider"
+                >
+                  <FileText size={13} className="text-[#3DD68C]" />
+                  Importar Peças (.xlsx)
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto bg-card border border-border rounded-xl">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-muted/40 font-condensed uppercase text-muted-foreground text-[11px] border-b border-border">
+                  <tr>
+                    <th className="p-3">Código</th>
+                    <th className="p-3">Descrição da Peça</th>
+                    <th className="p-3">Categoria</th>
+                    <th className="p-3 font-mono">Saldo Físico</th>
+                    <th className="p-3 font-mono">Saldo Mínimo</th>
+                    <th className="p-3">Localização</th>
+                    <th className="p-3 text-right">Ações</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredParts.map((part) => (
+                    <tr key={part.id} className="hover:bg-muted/30 transition-colors">
+                      <td className="p-3 font-mono font-bold text-foreground">
+                        <span className="px-2 py-0.5 rounded bg-muted text-foreground">
+                          {part.code}
+                        </span>
+                      </td>
+                      <td className="p-3 font-semibold text-foreground">{part.name}</td>
+                      <td className="p-3 text-muted-foreground">{part.category}</td>
+                      <td className="p-3 font-mono font-bold">
+                        <span
+                          className={
+                            part.quantity <= part.minQuantity
+                              ? 'text-[#E63946] underline decoration-dotted'
+                              : 'text-foreground'
+                          }
+                        >
+                          {part.quantity} {part.unit}
+                        </span>
+                      </td>
+                      <td className="p-3 font-mono text-muted-foreground">
+                        {part.minQuantity} {part.unit}
+                      </td>
+                      <td className="p-3 text-muted-foreground">{part.location}</td>
+                      <td className="p-3 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPartToEdit(part)
+                              setPartModalOpen(true)
+                            }}
+                            className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded"
+                            title="Editar"
+                          >
+                            <Edit size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePart(part.id)}
+                            className="p-1.5 text-muted-foreground hover:text-[#E63946] hover:bg-muted rounded"
+                            title="Excluir"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
@@ -1884,6 +1943,81 @@ export default function CadastrosMestre() {
         onSave={handleSaveAgendaBlock}
         blockToEdit={agendaBlockToEdit}
         sectorsList={sectors}
+      />
+
+      {/* MODAL DE IMPORTAÇÃO DE ATIVOS VIA EXCEL */}
+      <ImportExcelModal
+        isOpen={isImportAssetModalOpen}
+        onClose={() => setIsImportAssetModalOpen(false)}
+        schema={EQUIPMENT_IMPORT_SCHEMA}
+        onConfirmImport={async (validRows: any[]) => {
+          masterDataStore.importAssets(validRows)
+          return {
+            success: true,
+            message: `${validRows.length} ativos importados para os Cadastros Mestres!`,
+          }
+        }}
+        customSuccessMessage="Ativos importados com sucesso para a base mestre!"
+      />
+
+      {/* MODAL DE IMPORTAÇÃO DE MODELOS DE MÁQUINAS VIA EXCEL */}
+      <ImportExcelModal
+        isOpen={isImportModelModalOpen}
+        onClose={() => setIsImportModelModalOpen(false)}
+        schema={MACHINE_MODEL_IMPORT_SCHEMA}
+        onConfirmImport={async (validRows: any[]) => {
+          masterDataStore.importModels(validRows)
+          return {
+            success: true,
+            message: `${validRows.length} modelos de engenharia importados!`,
+          }
+        }}
+        customSuccessMessage="Modelos importados com sucesso para a base mestre!"
+      />
+
+      {/* MODAL DE IMPORTAÇÃO DE PEÇAS VIA EXCEL */}
+      <ImportExcelModal
+        isOpen={isImportPartModalOpen}
+        onClose={() => setIsImportPartModalOpen(false)}
+        schema={STOCK_IMPORT_SCHEMA}
+        onConfirmImport={async (validRows: any[]) => {
+          const res = stockStore.importStockItems(validRows)
+          validRows.forEach((r) => {
+            const existing = masterDataStore
+              .getParts()
+              .find((p) => p.code.toLowerCase() === r.code.toLowerCase())
+            if (existing) {
+              masterDataStore.savePart({
+                ...existing,
+                name: r.name,
+                category: r.category,
+                quantity: r.quantity,
+                minQuantity: r.minQuantity,
+                unit: r.unit,
+                location: r.location,
+              })
+            } else {
+              masterDataStore.savePart({
+                id: `st-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+                code: r.code.toUpperCase(),
+                name: r.name,
+                category: r.category,
+                quantity: r.quantity,
+                minQuantity: r.minQuantity,
+                unit: r.unit,
+                location: r.location,
+                status:
+                  r.quantity <= r.minQuantity ? (r.quantity === 0 ? 'critical' : 'low') : 'normal',
+                lastRestock: r.lastRestock || new Date().toLocaleDateString('pt-BR'),
+              })
+            }
+          })
+          return {
+            success: true,
+            message: `${res.importedCount} novas peças e ${res.updatedCount} atualizadas com sucesso!`,
+          }
+        }}
+        customSuccessMessage="Catálogo de peças mestre atualizado via Excel!"
       />
 
       {/* Direct Label Print Modal */}

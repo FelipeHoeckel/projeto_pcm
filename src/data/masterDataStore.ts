@@ -583,6 +583,77 @@ class MasterDataStore {
     this.notify()
   }
 
+  // Importação em lote de Modelos de Máquinas
+  importModels(
+    rows: Array<{
+      code: string
+      name: string
+      manufacturer: string
+      category: string
+      year?: number
+      power?: string
+      voltage?: string
+      pressure?: string
+      capacity?: string
+      lubricantType?: string
+      machineUnderstanding?: string
+      maintenanceNotes?: string
+      safetyInstructions?: string
+    }>,
+  ): { importedCount: number; updatedCount: number } {
+    let importedCount = 0
+    let updatedCount = 0
+
+    rows.forEach((row) => {
+      const cleanCode = row.code.trim().toUpperCase()
+      const existingIdx = this.models.findIndex((m) => m.code.trim().toUpperCase() === cleanCode)
+
+      if (existingIdx >= 0) {
+        const existing = this.models[existingIdx]
+        this.models[existingIdx] = {
+          ...existing,
+          name: row.name.trim(),
+          manufacturer: row.manufacturer.trim(),
+          category: row.category.trim(),
+          year: row.year || existing.year,
+          power: row.power || existing.power,
+          voltage: row.voltage || existing.voltage,
+          pressure: row.pressure || existing.pressure,
+          capacity: row.capacity || existing.capacity,
+          lubricantType: row.lubricantType || existing.lubricantType,
+          machineUnderstanding: row.machineUnderstanding || existing.machineUnderstanding,
+          maintenanceNotes: row.maintenanceNotes || existing.maintenanceNotes,
+          safetyInstructions: row.safetyInstructions || existing.safetyInstructions,
+        }
+        updatedCount++
+      } else {
+        const newModel: MachineModelMaster = {
+          id: `mod-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+          code: cleanCode,
+          name: row.name.trim(),
+          manufacturer: row.manufacturer.trim(),
+          category: row.category.trim(),
+          year: row.year || 2023,
+          power: row.power,
+          voltage: row.voltage || '380V Trifásico 60Hz',
+          pressure: row.pressure,
+          capacity: row.capacity,
+          lubricantType: row.lubricantType,
+          machineUnderstanding: row.machineUnderstanding || 'Princípio operacional industrial.',
+          maintenanceNotes: row.maintenanceNotes || 'Manutenções periódicas conforme manual.',
+          safetyInstructions: row.safetyInstructions,
+          assetCount: 0,
+          parts: [],
+        }
+        this.models.push(newModel)
+        importedCount++
+      }
+    })
+
+    this.notify()
+    return { importedCount, updatedCount }
+  }
+
   // --- ATIVOS ---
   getAssets(): Equipment[] {
     return [...this.assets]
@@ -602,6 +673,160 @@ class MasterDataStore {
   deleteAsset(id: string): void {
     this.assets = this.assets.filter((a) => a.id !== id)
     this.notify()
+  }
+
+  // Importação em lote de Ativos / Equipamentos
+  importAssets(
+    rows: Array<{
+      code: string
+      name: string
+      sector: string
+      location: string
+      category: string
+      criticality: 'Alta' | 'Média' | 'Baixa'
+      status: 'Operacional' | 'Em Manutenção' | 'Atenção'
+      modelCodeOrName?: string
+      serialNumber?: string
+      voltage?: string
+      power?: string
+      operatingHours?: number
+      safetyGuidelines?: string
+    }>,
+  ): { importedCount: number; updatedCount: number } {
+    let importedCount = 0
+    let updatedCount = 0
+
+    rows.forEach((row) => {
+      const cleanCode = row.code.trim().toUpperCase()
+      const existingIdx = this.assets.findIndex((a) => a.code.trim().toUpperCase() === cleanCode)
+
+      // Resolver setor correspondente ou criar se não existir
+      let sectorObj = this.sectors.find(
+        (s) => s.name.toLowerCase() === row.sector.trim().toLowerCase(),
+      )
+      if (!sectorObj) {
+        sectorObj = {
+          id: `sec-${Date.now()}-${Math.random().toString(36).substr(2, 3)}`,
+          name: row.sector.trim(),
+          description: `Setor criado via importação de planilha`,
+          code: `SEC-${Date.now().toString().slice(-4)}`,
+          status: 'Ativo',
+          manager: 'Gestão Fabril',
+        }
+        this.sectors.push(sectorObj)
+      }
+
+      // Resolver local correspondente ou criar se não existir
+      let locObj = this.locations.find(
+        (l) => l.name.toLowerCase() === row.location.trim().toLowerCase(),
+      )
+      if (!locObj) {
+        locObj = {
+          id: `loc-${Date.now()}-${Math.random().toString(36).substr(2, 3)}`,
+          name: row.location.trim(),
+          sectorId: sectorObj.id,
+          sectorName: sectorObj.name,
+          code: `LOC-${Date.now().toString().slice(-4)}`,
+          building: 'Galpão Principal',
+          status: 'Ativo',
+        }
+        this.locations.push(locObj)
+      }
+
+      // Resolver modelo correspondente se fornecido
+      let modelObj: MachineModelMaster | undefined
+      if (row.modelCodeOrName) {
+        const term = row.modelCodeOrName.trim().toLowerCase()
+        modelObj = this.models.find(
+          (m) => m.code.toLowerCase() === term || m.name.toLowerCase() === term,
+        )
+      }
+
+      const qrCode = `PCM-QR-${cleanCode.replace(/[^A-Z0-9]/gi, '')}`
+
+      if (existingIdx >= 0) {
+        const existing = this.assets[existingIdx]
+        this.assets[existingIdx] = {
+          ...existing,
+          name: row.name.trim(),
+          sector: sectorObj.name,
+          sectorId: sectorObj.id,
+          location: locObj.name,
+          locationId: locObj.id,
+          category: row.category.trim(),
+          criticality: row.criticality,
+          status: row.status,
+          serialNumber: row.serialNumber?.trim() || existing.serialNumber,
+          voltage: row.voltage?.trim() || existing.voltage,
+          power: row.power?.trim() || existing.power,
+          modelId: modelObj?.id || existing.modelId,
+          modelName: modelObj?.name || existing.modelName,
+          modelManufacturer: modelObj?.manufacturer || existing.modelManufacturer,
+          model: modelObj || existing.model,
+          safetyGuidelines: row.safetyGuidelines?.trim() || existing.safetyGuidelines,
+          technicalSpecs: {
+            ...existing.technicalSpecs,
+            power: row.power?.trim() || existing.technicalSpecs?.power,
+            voltage: row.voltage?.trim() || existing.technicalSpecs?.voltage,
+            operatingHours:
+              row.operatingHours !== undefined
+                ? Number(row.operatingHours)
+                : existing.technicalSpecs?.operatingHours || 0,
+          },
+        }
+        updatedCount++
+      } else {
+        const newAsset: Equipment = {
+          id: `eq-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+          code: cleanCode,
+          name: row.name.trim(),
+          sector: sectorObj.name,
+          sectorId: sectorObj.id,
+          location: locObj.name,
+          locationId: locObj.id,
+          category: row.category.trim(),
+          criticality: row.criticality,
+          status: row.status,
+          availability: 100,
+          qrCode,
+          serialNumber: row.serialNumber?.trim() || undefined,
+          installationDate: new Date().toLocaleDateString('pt-BR'),
+          voltage: row.voltage?.trim() || '380V Trifásico 60Hz',
+          power: row.power?.trim() || undefined,
+          modelId: modelObj?.id,
+          modelName: modelObj?.name,
+          modelManufacturer: modelObj?.manufacturer,
+          model: modelObj,
+          parts: modelObj?.parts || [],
+          technicalSpecs: {
+            power: row.power?.trim(),
+            voltage: row.voltage?.trim() || '380V Trifásico 60Hz',
+            operatingHours: Number(row.operatingHours) || 0,
+            lubricant: modelObj?.lubricantType,
+            capacity: modelObj?.capacity,
+            workingPressure: modelObj?.pressure,
+            dimensions: modelObj?.dimensions,
+          },
+          machineUnderstanding:
+            modelObj?.machineUnderstanding || 'Equipamento em linha de produção.',
+          maintenanceNotes:
+            modelObj?.maintenanceNotes || 'Realizar manutenções preventivas programadas.',
+          safetyGuidelines:
+            row.safetyGuidelines?.trim() ||
+            modelObj?.safetyInstructions ||
+            'Cumprir normas de segurança NR-12/LOTO.',
+          schedules: [],
+          lastMaintenance: '01/09/2024',
+          nextScheduled: '15/09/2024',
+        }
+
+        this.assets.unshift(newAsset)
+        importedCount++
+      }
+    })
+
+    this.notify()
+    return { importedCount, updatedCount }
   }
 
   // --- PEÇAS / SOBRESSALENTES ---

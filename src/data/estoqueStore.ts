@@ -541,6 +541,108 @@ class StockStore {
     return item
   }
 
+  // 3.1 Importação em Lote de Peças / Sobressalentes (Upsert por Código)
+  importStockItems(
+    rows: Array<{
+      code: string
+      name: string
+      category: StockItem['category']
+      quantity: number
+      minQuantity: number
+      unit: string
+      location: string
+      lastRestock?: string
+    }>,
+  ): { importedCount: number; updatedCount: number; newItems: StockItem[] } {
+    let importedCount = 0
+    let updatedCount = 0
+    const newItems: StockItem[] = []
+    const nowFormatted = this.getFormattedNow()
+
+    rows.forEach((row) => {
+      const cleanCode = row.code.trim().toUpperCase()
+      const existingIdx = this.items.findIndex((i) => i.code.trim().toUpperCase() === cleanCode)
+
+      const status = this.computeItemStatus(row.quantity, row.minQuantity)
+
+      if (existingIdx >= 0) {
+        // Atualiza item existente
+        const existing = this.items[existingIdx]
+        const prevQty = existing.quantity
+        this.items[existingIdx] = {
+          ...existing,
+          name: row.name.trim(),
+          category: row.category,
+          quantity: row.quantity,
+          minQuantity: row.minQuantity,
+          unit: row.unit.trim().toLowerCase(),
+          location: row.location.trim(),
+          status,
+          lastRestock: row.lastRestock || nowFormatted.split(' ')[0],
+        }
+        updatedCount++
+
+        // Se houve acréscimo de saldo, gera registro de movimentação de entrada
+        if (row.quantity > prevQty) {
+          this.movements.unshift({
+            id: `mov-import-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+            timestamp: nowFormatted,
+            type: 'entrada',
+            itemId: existing.id,
+            itemCode: cleanCode,
+            itemName: row.name.trim(),
+            quantity: row.quantity - prevQty,
+            unit: row.unit,
+            previousQuantity: prevQty,
+            remainingQuantity: row.quantity,
+            technicianUser: 'Importação Excel',
+            userRole: 'Sistema PCM',
+            notes: `Atualização de saldo físico via importação de planilha (.xlsx)`,
+          })
+        }
+      } else {
+        // Cadastra novo item
+        const newItem: StockItem = {
+          id: `st-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+          code: cleanCode,
+          name: row.name.trim(),
+          category: row.category,
+          quantity: row.quantity,
+          minQuantity: row.minQuantity,
+          unit: row.unit.trim().toLowerCase(),
+          location: row.location.trim(),
+          status,
+          lastRestock: row.lastRestock || nowFormatted.split(' ')[0],
+        }
+
+        this.items.push(newItem)
+        newItems.push(newItem)
+        importedCount++
+
+        if (newItem.quantity > 0) {
+          this.movements.unshift({
+            id: `mov-import-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+            timestamp: nowFormatted,
+            type: 'entrada',
+            itemId: newItem.id,
+            itemCode: newItem.code,
+            itemName: newItem.name,
+            quantity: newItem.quantity,
+            unit: newItem.unit,
+            previousQuantity: 0,
+            remainingQuantity: newItem.quantity,
+            technicianUser: 'Importação Excel',
+            userRole: 'Sistema PCM',
+            notes: 'Cadastro inicial de peça via importação de planilha (.xlsx)',
+          })
+        }
+      }
+    })
+
+    this.notify()
+    return { importedCount, updatedCount, newItems }
+  }
+
   // 4. Solicitação de Compra Direta a partir da OS ou Almoxarifado
   createPurchaseRequest(params: {
     itemCode?: string
