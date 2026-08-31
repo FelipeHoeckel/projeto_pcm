@@ -12,7 +12,7 @@ import {
 
 // Links iniciais de demonstração técnica rica no sistema
 const INITIAL_LINKS: OSLink[] = [
-  // Exemplo 1: OS-2024-0147 (Vazamento hidráulico severo - PAI) gerou OS-2024-0153 (Auditoria Hidráulica 250 Bar - FILHA)
+  // Exemplo 1: OS-2024-0147 (Vazamento hidráulico severo - PAI, Em Andamento) gerou OS-2024-0153 (Auditoria Hidráulica 250 Bar - FILHA, Aberta)
   {
     id: 'link-147-153',
     sourceOrderId: 'os-147',
@@ -27,6 +27,22 @@ const INITIAL_LINKS: OSLink[] = [
     isAttentionPoint: true,
     attentionReason:
       'A auditoria da Hidrotec (OS-2024-0153) depende dos reparos e despressurização da válvula principal.',
+  },
+  // Exemplo 1b: OS-2024-0147 (Em Andamento no PRE-003) com OS-2024-0154 (Preventiva Semanal Aberta no PRE-003)
+  {
+    id: 'link-147-154',
+    sourceOrderId: 'os-147',
+    sourceOrderCode: 'OS-2024-0147',
+    targetOrderId: 'os-154',
+    targetOrderCode: 'OS-2024-0154',
+    type: 'relacionada',
+    description:
+      'Inspeção preventiva semanal da prensa relacionada aos reparos de vedação em execução.',
+    createdAt: '04/09/2024 08:30',
+    createdBy: 'Lucas Pereira',
+    isAttentionPoint: true,
+    attentionReason:
+      'Aguardar o término da OS-2024-0147 para iniciar os testes preventivos de pressão.',
   },
   // Exemplo 2: OS-2024-0145 (Torno CNC fuso Z) tem como filha OS-2024-0155 (Preditiva Vibração FFT)
   {

@@ -58,6 +58,8 @@ import { OsTimer } from '@/components/os/OsTimer'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { OsFormModal } from '@/components/os/OsFormModal'
+import { LastInProgressOrderCard } from '@/components/os/LastInProgressOrderCard'
+import { isUnmodifiedOpenOrder } from '@/lib/relatedOsService'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -607,6 +609,11 @@ export const OsDetailTabs: React.FC<OsDetailTabsProps> = ({ order, onUpdateOrder
         {/* TAB 1: DADOS DA ABERTURA */}
         {activeTab === 'abertura' && (
           <div className="space-y-6 animate-in fade-in">
+            {/* Bloco de Contexto Operacional da Última OS em Andamento (Requisito: OS Aberta sem modificação) */}
+            {isUnmodifiedOpenOrder(order) && (
+              <LastInProgressOrderCard order={order} variant="full" />
+            )}
+
             {/* Overview Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-lg bg-muted/30 border border-border/70">
               <div>

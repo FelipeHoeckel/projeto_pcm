@@ -30,8 +30,10 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { OsDetailTabs } from '@/components/os/OsDetailTabs'
 import { OsTimer } from '@/components/os/OsTimer'
+import { LastInProgressOrderCard } from '@/components/os/LastInProgressOrderCard'
 import { WorkOrder, OSStatus } from '@/data/mockData'
 import { osStore } from '@/data/osStore'
+import { isUnmodifiedOpenOrder } from '@/lib/relatedOsService'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -312,6 +314,9 @@ export default function DetalheOS() {
           </div>
         </div>
       )}
+
+      {/* Bloco de Contexto Operacional: Última OS em Andamento Relacionada (Requisito: OS Aberta sem modificação) */}
+      {isUnmodifiedOpenOrder(order) && <LastInProgressOrderCard order={order} variant="full" />}
 
       {/* Quick Overview Card */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

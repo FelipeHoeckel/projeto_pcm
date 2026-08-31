@@ -18,6 +18,8 @@ import {
 import { PriorityBadge } from '@/components/common/PriorityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { WorkOrder } from '@/data/mockData'
+import { LastInProgressOrderCard } from '@/components/os/LastInProgressOrderCard'
+import { isUnmodifiedOpenOrder } from '@/lib/relatedOsService'
 import { cn } from '@/lib/utils'
 
 interface OsCardProps {
@@ -176,9 +178,16 @@ export const OsCard: React.FC<OsCardProps> = ({
 
       {/* Description */}
       {!compact && (
-        <p className="text-xs text-muted-foreground font-sans line-clamp-2 leading-relaxed mb-3">
+        <p className="text-xs text-muted-foreground font-sans line-clamp-2 leading-relaxed mb-2.5">
           {order.description}
         </p>
+      )}
+
+      {/* Bloco de Contexto da Última OS em Andamento (Requisito: OS Abertas sem modificação de status) */}
+      {isUnmodifiedOpenOrder(order) && (
+        <div className="mb-2.5">
+          <LastInProgressOrderCard order={order} variant="compact" />
+        </div>
       )}
 
       {/* Footer Info: Responsible, Badges count, Time / Due */}
